@@ -1,0 +1,43 @@
+---
+title: "Códigos: como a API identifica cada registro"
+sidebarTitle: "Códigos"
+description: "Na API do Linqui todo registro é identificado pelo código do ERP ou do Linqui, e PUT pelo código cria ou atualiza. Em produto e variação, o código é o SKU."
+keywords: ["código", "sku", "upsert", "put"]
+---
+
+Na API do Linqui todo registro é identificado pelo `codigo`, nunca por um número interno. Assim o ERP usa os códigos que já tem, sem guardar uma tabela de equivalência.
+
+## De onde vem o código
+
+- **Registro que veio do ERP:** o código que o ERP mandou (até 60 caracteres).
+- **Registro que nasceu no Linqui:** o código que o Linqui deu, com um prefixo por recurso, como `CLI-4F7K2Q9A` para um cliente.
+- **Produto e variação:** o código é o SKU.
+
+Se o código tiver `/`, codifique na URL (`%2F`).
+
+## Criar e atualizar é a mesma chamada
+
+`PUT /<recurso>/{codigo}` cria o registro se o código não existe e, se existe, muda **só os campos enviados**. O que não vier no corpo fica como está.
+
+```bash
+curl -X PUT "https://integracao.linqui.app/v1/produtos/CAD-1020" \
+  -H "Authorization: Bearer lq_SUA_CHAVE" \
+  -H "Content-Type: application/json" \
+  -d '{ "nome": "Cadeira Torvano Office", "preco": "899.00", "preco_promocional": "799.00", "estoque": 12 }'
+```
+
+A resposta é `201` quando criou e `200` quando atualizou.
+
+<Note>
+  Um código no formato do Linqui que não existe não cria nada: volta `404`. Isso evita criar um registro duplicado por engano.
+</Note>
+
+## Dinheiro em reais
+
+Valores em dinheiro são texto com ponto decimal e duas casas: `"119.90"`. Isso evita erro de arredondamento entre sistemas.
+
+## Produto com variações
+
+`variacoes` cria ou atualiza cada variação pelo código (SKU) dela, com os atributos pelo nome, como `{ "Cor": "Azul", "Tamanho": "M" }`. Variação que existe no Linqui e não veio na lista **não é apagada**: para tirar do catálogo, envie `ativo: false` nela.
+
+`caracteristicas` substitui as características do produto: a que não vier sai.

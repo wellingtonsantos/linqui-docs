@@ -1,0 +1,48 @@
+---
+title: "API do Linqui: ligue qualquer ERP ao Linqui"
+sidebarTitle: "API do Linqui"
+description: "Crie a chave no painel e ligue o ERP ao Linqui pela API: produtos, preços, clientes, rede de vendas e pedidos, com webhooks assinados e sincronização incremental."
+keywords:
+  - "api"
+  - "erp"
+  - "webhook"
+  - "integração"
+  - "chave de api"
+  - "totvs"
+  - "winthor"
+  - "protheus"
+---
+
+**Categoria:** Sistemas de Estoque e ERP
+
+A API do Linqui deixa o ERP da sua empresa (TOTVS Winthor, Protheus, Sankhya ou um sistema próprio) ler e gravar produtos, preços, clientes, representantes, vendedores e pedidos. Nesta página você vê o que fica no painel: chaves, webhooks e o registro das chamadas. O guia técnico e a referência de cada rota estão na aba [API](/api/index).
+
+<Info>
+  A API está nos planos **Pro** e **Scale** do Linqui 3.0.
+</Info>
+
+## Criar a chave
+
+<Steps>
+  <Step title="Abra a integração">
+    No painel, vá em **Integrações → API do Linqui** e clique em **Nova chave**.
+  </Step>
+  <Step title="Dê um nome e escolha o acesso">
+    Use um nome que diga de onde vêm as chamadas (por exemplo, "TOTVS Protheus"). Para cada recurso, escolha **Sem acesso**, **Ler** ou **Ler e gravar**.
+  </Step>
+  <Step title="Entregue a chave a quem vai integrar">
+    A chave aparece **uma vez só**. Copie e guarde no ERP: o Linqui não mostra de novo. Se perder, crie outra e revogue a antiga.
+  </Step>
+</Steps>
+
+## Gerenciar as chaves
+
+Em **Chaves** você vê cada chave com o final dela, o acesso e o último uso. Clique em **Editar** para mudar o nome ou o acesso, e em **Revogar** para cortar o acesso na hora.
+
+## Webhooks
+
+Em **Webhooks** você cadastra o endereço que recebe os avisos de pedido novo, pedido que mudou de situação e cliente novo. O segredo do webhook aparece uma vez só, quando o endereço é criado. Cada endereço tem um botão para ligar e desligar e mostra a última entrega ou a última falha. Veja [como o ERP recebe os avisos](/api/guia/webhooks).
+
+## Últimas chamadas
+
+A tela mostra as 30 chamadas mais recentes, com o resultado, a rota, a chave e o tempo de resposta. O registro completo fica 90 dias.

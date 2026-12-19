@@ -1,0 +1,67 @@
+---
+title: "Receba avisos do Linqui com webhooks assinados"
+sidebarTitle: "Webhooks"
+description: "O Linqui avisa o ERP quando entra um pedido, quando um pedido muda de situação e quando entra um cliente, com cada aviso assinado em HMAC-SHA256."
+keywords: ["webhook", "hmac", "assinatura", "eventos"]
+---
+
+Com webhooks, o Linqui avisa o ERP na hora, sem o ERP precisar perguntar a cada minuto. Cada aviso vai assinado com HMAC-SHA256 e traz os dados completos do registro.
+
+## Eventos
+
+| Evento | Quando | Dados |
+| --- | --- | --- |
+| `pedido.criado` | Um pedido entrou no Linqui. Carrinho abandonado não avisa. | O pedido |
+| `pedido.situacao_alterada` | A situação ou o status do pedido mudou, inclusive pela própria API. | O pedido e `situacao_anterior` |
+| `cliente.criado` | Um cliente se cadastrou no catálogo, foi cadastrado no painel ou entrou pelo CRM. | O cliente |
+
+## Cadastrar o endereço
+
+Em **Integrações → API do Linqui → Webhooks**, clique em **Novo webhook**, informe o endereço (sempre `https://`) e marque os eventos. O **segredo** aparece uma vez só, quando você cria o endereço: guarde no ERP.
+
+## O que chega
+
+```json
+{
+  "id": "…",
+  "evento": "pedido.situacao_alterada",
+  "enviado_em": "2026-12-19T10:42:00-03:00",
+  "tentativa": 1,
+  "situacao_anterior": "novo",
+  "dados": { "codigo": "1042", "situacao": "em_andamento", "status": "Confirmado" }
+}
+```
+
+O aviso vem com os cabeçalhos `Linqui-Evento` (o nome do evento) e `Linqui-Assinatura`.
+
+Responda com qualquer `2xx`. Sem resposta `2xx`, o Linqui tenta de novo em 1 min, 5 min, 30 min, 2 h e 12 h, e mostra a falha no painel. Use o `id` para não processar o mesmo aviso duas vezes.
+
+## Conferir a assinatura
+
+`Linqui-Assinatura` tem o formato `t=<unix>,v1=<hex>`. O `v1` é o HMAC-SHA256 de `<t>.<corpo cru>` com o segredo do webhook. Recuse avisos com `t` de mais de 5 minutos e confira sobre o corpo cru, antes de converter o JSON.
+
+<CodeGroup>
+
+```javascript Node.js
+import crypto from "node:crypto";
+
+export function avisoValido(cabecalho, corpoCru, segredo) {
+  const partes = Object.fromEntries(cabecalho.split(",").map((p) => p.split("=")));
+  if (Math.abs(Date.now() / 1000 - Number(partes.t)) > 300) return false;
+  const esperado = crypto.createHmac("sha256", segredo).update(`${partes.t}.${corpoCru}`).digest("hex");
+  return partes.v1?.length === esperado.length && crypto.timingSafeEqual(Buffer.from(partes.v1), Buffer.from(esperado));
+}
+```
+
+```python Python
+import hashlib, hmac, time
+
+def aviso_valido(cabecalho: str, corpo_cru: bytes, segredo: str) -> bool:
+    partes = dict(p.split("=", 1) for p in cabecalho.split(","))
+    if abs(time.time() - int(partes["t"])) > 300:
+        return False
+    esperado = hmac.new(segredo.encode(), f"{partes['t']}.".encode() + corpo_cru, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(partes.get("v1", ""), esperado)
+```
+
+</CodeGroup>

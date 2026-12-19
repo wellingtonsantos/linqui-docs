@@ -1,0 +1,53 @@
+---
+title: "API do Linqui: ligue qualquer ERP ao Linqui"
+sidebarTitle: "Introdução"
+description: "A API do Linqui deixa o ERP ler e gravar produtos, preços, clientes, rede de vendas e pedidos, com webhooks assinados e sincronização pelo que mudou."
+keywords: ["api", "erp", "integração", "totvs", "winthor", "protheus", "sankhya"]
+---
+
+A API do Linqui deixa o ERP da sua empresa (TOTVS Winthor, Protheus, Sankhya ou um sistema próprio) ler e gravar produtos, variações, categorias, atributos, características, tabelas de preço, clientes, representantes, vendedores e pedidos. Quem chama é o ERP, do lado dele: o Linqui não precisa acessar o servidor da empresa.
+
+<Info>
+  A API está nos planos **Pro** e **Scale** do Linqui 3.0. O endereço é `https://integracao.linqui.app/v1`.
+</Info>
+
+<Columns cols={2}>
+  <Card title="Primeira chamada" icon="rocket" href="/api/guia/primeira-chamada">
+    Crie a chave no painel e leia os produtos da conta.
+  </Card>
+  <Card title="Ambiente de teste" icon="flask-conical" href="/api/guia/ambiente-de-teste">
+    Teste cada rota pelo navegador, com a sua chave.
+  </Card>
+  <Card title="Webhooks" icon="bell" href="/api/guia/webhooks">
+    Receba pedidos e clientes novos na hora, com assinatura.
+  </Card>
+  <Card title="Referência" icon="book-open" href="/api/referencia/produtos/listar-produtos">
+    Todas as rotas e campos, com exemplos.
+  </Card>
+</Columns>
+
+## O que dá para fazer
+
+| Recurso | Rota | Acesso na chave |
+| --- | --- | --- |
+| Produtos | `/produtos` | `produtos` |
+| Variações | `/variacoes` | `produtos` |
+| Categorias | `/categorias` | `categorias` |
+| Atributos | `/atributos` | `atributos` |
+| Características | `/caracteristicas` | `caracteristicas` |
+| Tabelas de preço | `/tabelas-de-preco` | `tabelas_de_preco` |
+| Clientes | `/clientes` | `clientes` |
+| Representantes | `/representantes` | `representantes` |
+| Vendedores | `/vendedores` | `vendedores` |
+| Pedidos | `/pedidos` | `pedidos` |
+
+Cada recurso tem as mesmas rotas:
+
+| Chamada | O que faz |
+| --- | --- |
+| `GET /<recurso>` | Lista em páginas, com `alterados_desde`, `cursor` e `limite` |
+| `GET /<recurso>/{codigo}` | Lê um registro |
+| `PUT /<recurso>/{codigo}` | Cria ou atualiza um registro |
+| `POST /<recurso>/lote` | Grava até 500 registros, com o resultado de cada um |
+
+Tudo o que se grava pela API passa pelas mesmas regras do cadastro no painel: nome obrigatório, promoção menor que o preço, SKU único, limite do plano e produto ativo só com imagem.

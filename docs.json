@@ -12,72 +12,112 @@
     "dark": "/images/favicon.svg"
   },
   "navigation": {
-    "pages": [
-      "index",
+    "tabs": [
       {
-        "group": "Primeiros Passos",
-        "icon": "rocket",
+        "tab": "Central de ajuda",
         "pages": [
-          "primeiros-passos/visao-geral",
-          "primeiros-passos/configurando-sua-empresa",
-          "primeiros-passos/modelo-de-venda",
-          "primeiros-passos/cadastrando-primeiro-produto",
-          "primeiros-passos/criando-primeiro-catalogo"
+          "index",
+          {
+            "group": "Primeiros Passos",
+            "icon": "rocket",
+            "pages": [
+              "primeiros-passos/visao-geral",
+              "primeiros-passos/configurando-sua-empresa",
+              "primeiros-passos/modelo-de-venda",
+              "primeiros-passos/cadastrando-primeiro-produto",
+              "primeiros-passos/criando-primeiro-catalogo"
+            ]
+          },
+          "catalogos",
+          "produtos",
+          "contatos",
+          "pedidos",
+          {
+            "group": "Linqui CRM",
+            "icon": "comments",
+            "pages": [
+              "crm/conectar-api-oficial"
+            ]
+          },
+          {
+            "group": "Aplicativos",
+            "icon": "bolt",
+            "pages": [
+              "aplicativos/visao-geral",
+              "aplicativos/linqui-ia",
+              "aplicativos/creditos-e-planos",
+              "aplicativos/linqui-stories",
+              "aplicativos/linqui-timer",
+              "aplicativos/linqui-page",
+              "aplicativos/compre-junto",
+              "aplicativos/desconto-progressivo",
+              "aplicativos/cupom-de-desconto",
+              "aplicativos/pedido-minimo",
+              "aplicativos/tabela-de-precos",
+              "aplicativos/representantes",
+              "aplicativos/vendedores",
+              "aplicativos/whatsapp-flutuante"
+            ]
+          },
+          {
+            "group": "Integrações",
+            "icon": "plug",
+            "pages": [
+              "integracoes/visao-geral",
+              "integracoes/bling",
+              "integracoes/mercurio-erp",
+              "integracoes/olist",
+              "integracoes/omnia-erp",
+              "integracoes/sisplan",
+              "integracoes/vhsys",
+              "integracoes/frenet",
+              "integracoes/melhor-envio",
+              "integracoes/mercado-pago",
+              "integracoes/mercurio-pagamentos",
+              "integracoes/meta",
+              "integracoes/google-contatos",
+              "integracoes/assistentes-ia",
+              "integracoes/api-linqui"
+            ]
+          },
+          "configuracoes",
+          "faq"
         ]
       },
-      "catalogos",
-      "produtos",
-      "contatos",
-      "pedidos",
       {
-        "group": "Linqui CRM",
-        "icon": "comments",
-        "pages": [
-          "crm/conectar-api-oficial"
+        "tab": "API",
+        "groups": [
+          {
+            "group": "Começar",
+            "icon": "rocket",
+            "pages": [
+              "api/index",
+              "api/guia/primeira-chamada",
+              "api/guia/ambiente-de-teste"
+            ]
+          },
+          {
+            "group": "Como funciona",
+            "icon": "book-open",
+            "pages": [
+              "api/guia/codigos",
+              "api/guia/sincronizar",
+              "api/guia/lote",
+              "api/guia/pedidos",
+              "api/guia/webhooks",
+              "api/guia/limites-e-erros"
+            ]
+          },
+          {
+            "group": "Referência",
+            "icon": "code",
+            "openapi": {
+              "source": "api/openapi.yaml",
+              "directory": "api/referencia"
+            }
+          }
         ]
-      },
-      {
-        "group": "Aplicativos",
-        "icon": "bolt",
-        "pages": [
-          "aplicativos/visao-geral",
-          "aplicativos/linqui-ia",
-          "aplicativos/creditos-e-planos",
-          "aplicativos/linqui-stories",
-          "aplicativos/linqui-timer",
-          "aplicativos/linqui-page",
-          "aplicativos/compre-junto",
-          "aplicativos/desconto-progressivo",
-          "aplicativos/cupom-de-desconto",
-          "aplicativos/pedido-minimo",
-          "aplicativos/tabela-de-precos",
-          "aplicativos/representantes",
-          "aplicativos/vendedores",
-          "aplicativos/whatsapp-flutuante"
-        ]
-      },
-      {
-        "group": "Integrações",
-        "icon": "plug",
-        "pages": [
-          "integracoes/visao-geral",
-          "integracoes/bling",
-          "integracoes/mercurio-erp",
-          "integracoes/olist",
-          "integracoes/omnia-erp",
-          "integracoes/sisplan",
-          "integracoes/vhsys",
-          "integracoes/frenet",
-          "integracoes/melhor-envio",
-          "integracoes/mercado-pago",
-          "integracoes/mercurio-pagamentos",
-          "integracoes/meta",
-          "integracoes/google-contatos",
-          "integracoes/assistentes-ia"
-        ]
-      },
-      "configuracoes",
-      "faq"
+      }
     ]
   },
   "logo": {
@@ -126,5 +166,24 @@
         "dark": "dracula"
       }
     }
+  },
+  "api": {
+    "playground": {
+      "display": "interactive",
+      "proxy": true
+    },
+    "examples": {
+      "languages": [
+        "bash",
+        "javascript",
+        "python",
+        "csharp",
+        "java"
+      ],
+      "defaults": "required",
+      "prefill": true,
+      "autogenerate": true
+    },
+    "url": "full"
   }
 }

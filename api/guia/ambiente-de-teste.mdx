@@ -1,0 +1,29 @@
+---
+title: "Teste a API pelo navegador antes de integrar o ERP"
+sidebarTitle: "Ambiente de teste"
+description: "Use o teste interativo da referência da API do Linqui para enviar chamadas com a sua chave e ver a resposta, com exemplos já preenchidos."
+keywords: ["teste", "playground", "sandbox", "homologação"]
+---
+
+Cada rota da [Referência](/api/referencia/produtos/listar-produtos) tem um botão para testar a chamada pelo navegador. Você cola a chave, ajusta os campos (que já vêm com exemplos) e vê a resposta real da API, com status, cabeçalhos e corpo.
+
+<Steps>
+  <Step title="Crie uma chave para testes">
+    Em **Integrações → API do Linqui**, crie uma chave com o nome "Testes". Para só explorar, escolha **Ler** em tudo.
+  </Step>
+  <Step title="Abra uma rota na Referência">
+    Por exemplo, **Listar produtos**. Clique em testar e cole a chave no campo de autorização.
+  </Step>
+  <Step title="Envie e confira">
+    A resposta aparece ao lado. A chamada também aparece em **Últimas chamadas**, no painel.
+  </Step>
+  <Step title="Revogue a chave no fim">
+    Quando terminar os testes, revogue a chave "Testes" no painel.
+  </Step>
+</Steps>
+
+<Warning>
+  Não há uma conta separada só para testes: as chamadas vão para a sua conta de verdade. Uma chave com **Ler e gravar** cria e muda registros reais. Para testar gravação, use códigos fáceis de achar depois, como `TESTE-001`, e desative os produtos de teste com `ativo: false`.
+</Warning>
+
+O teste pelo navegador também conta no limite de 120 chamadas por minuto da chave.

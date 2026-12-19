@@ -1,0 +1,1335 @@
+openapi: 3.1.0
+info:
+  title: API do Linqui
+  version: "1.0.0"
+  summary: API aberta para ligar qualquer ERP ao Linqui.
+  description: |
+    A API do Linqui deixa o ERP da empresa (TOTVS Winthor, Protheus, Sankhya, um sistema próprio…) ler e gravar
+    produtos, variações, categorias, atributos, características, tabelas de preço, clientes, representantes,
+    vendedores e pedidos. Quem liga é o ERP, do lado dele: o Linqui não precisa acessar o servidor da empresa.
+
+    A API está nos planos **Pro** e **Scale**.
+
+    ## Como funciona
+    - **Chave da conta.** Crie a chave no painel, em *Integrações › API do Linqui*. Ela aparece uma vez só:
+      guarde na hora. Envie em todas as chamadas no cabeçalho `Authorization: Bearer <chave>`.
+    - **Escopos.** Cada chave tem escopos de leitura (`ler`) e de gravação (`gravar`) por recurso, por exemplo
+      `produtos:ler` e `pedidos:gravar`. Chamada fora dos escopos recebe `403`.
+    - **Código.** Todo registro é identificado pelo `codigo`: o código que o ERP já usa ou, se o registro nasceu no
+      Linqui, o código que o Linqui deu (como `CLI-4F7K2Q9A`). Em produto e variação, o código é o SKU. Criar e
+      atualizar é a mesma chamada (`PUT /<recurso>/{codigo}`): se o código não existe, cria; se existe, atualiza só os
+      campos enviados. Um código no formato do Linqui que não existe não cria nada: volta `404`.
+    - **Preço em reais.** Valores em dinheiro são texto com ponto decimal e duas casas: `"119.90"`.
+    - **Mesmas regras do painel.** Tudo o que se grava pela API passa pelas mesmas regras do cadastro no painel
+      (nome obrigatório, promoção menor que o preço, SKU único, limite do plano, produto ativo só com imagem…).
+    - **Sincronização incremental.** `GET /<recurso>?alterados_desde=<data>` devolve o que mudou desde a data, em
+      páginas. Siga o `proximo_cursor` até ele vir `null` e guarde a data da chamada para a próxima rodada.
+    - **Lote.** `POST /<recurso>/lote` grava até 500 registros por chamada, com o resultado de cada um.
+    - **Pedidos.** Os pedidos nascem no Linqui (catálogo, painel ou representante). O ERP lê, devolve o número dele
+      (`codigo_erp`) e muda a situação. Pedido não é criado pela API.
+    - **Webhooks.** O Linqui avisa o ERP quando entra um pedido, quando um pedido muda de situação e quando entra um
+      cliente novo. Cada aviso vai assinado com HMAC-SHA256. Os endereços e eventos são cadastrados no painel, junto
+      das chaves.
+
+    ## Limites
+    - Só HTTPS.
+    - 120 chamadas por minuto por chave. Acima disso a resposta é `429`, com `Retry-After` em segundos.
+    - Até 500 registros por página e por lote (produtos e pedidos: até 100 por página, porque vêm completos).
+    - Cada chamada fica registrada (data, rota, resultado e tempo) e aparece no painel, junto da chave.
+
+    ## Erros
+    Todo erro volta no mesmo formato:
+    ```json
+    { "erro": { "tipo": "campo_invalido", "mensagem": "Preço promocional deve ser menor que o preço.", "campos": ["preco_promocional"] } }
+    ```
+  contact:
+    name: Suporte Linqui
+    url: https://linqui.app
+servers:
+  - url: https://integracao.linqui.app/v1
+    description: Produção
+
+security:
+  - chave: []
+
+tags:
+  - name: Produtos
+    description: Produtos e as variações de cada um (tamanho, cor, voltagem…).
+  - name: Variações
+    description: Acesso direto às variações pelo código (SKU), útil para preço e estoque.
+  - name: Categorias
+  - name: Atributos
+    description: Atributos que formam as variações (Cor, Tamanho…) e as opções de cada um.
+  - name: Características
+    description: Informações do produto que não viram variação (Material, Marca, Voltagem…).
+  - name: Tabelas de preço
+  - name: Clientes
+  - name: Representantes
+  - name: Vendedores
+  - name: Pedidos
+  - name: Webhooks
+
+paths:
+  # ----------------------------------------------------------------- produtos
+  /produtos:
+    get:
+      tags: [Produtos]
+      summary: Listar produtos
+      description: Escopo `produtos:ler`. Cada produto vem com as variações.
+      operationId: listarProdutos
+      parameters:
+        - $ref: "#/components/parameters/alterados_desde"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limite"
+        - name: ativo
+          in: query
+          schema: { type: boolean }
+          description: Só ativos (`true`) ou só inativos (`false`).
+      responses:
+        "200":
+          description: Página de produtos.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Pagina"
+                  - type: object
+                    properties:
+                      itens: { type: array, items: { $ref: "#/components/schemas/Produto" } }
+        "401": { $ref: "#/components/responses/NaoAutorizado" }
+        "403": { $ref: "#/components/responses/SemEscopo" }
+        "429": { $ref: "#/components/responses/LimiteDeChamadas" }
+  /produtos/{codigo}:
+    parameters:
+      - $ref: "#/components/parameters/codigo"
+    get:
+      tags: [Produtos]
+      summary: Ler um produto
+      description: Escopo `produtos:ler`.
+      operationId: lerProduto
+      responses:
+        "200":
+          description: O produto.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Produto" } } }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    put:
+      tags: [Produtos]
+      summary: Criar ou atualizar um produto
+      description: |
+        Escopo `produtos:gravar`. O `codigo` do produto é o SKU. Se não existe, cria (nome e preço obrigatórios);
+        se existe, muda só os campos enviados.
+
+        `variacoes`, quando enviado, cria ou atualiza cada variação pelo `codigo` dela. Variação que existe no Linqui e
+        não veio na lista **não é apagada**: para tirar do catálogo, envie `ativo: false`.
+      operationId: gravarProduto
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProdutoEntrada" } } }
+      responses:
+        "200":
+          description: Atualizado.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProdutoGravado" } } }
+        "201":
+          description: Criado.
+          content: { application/json: { schema: { $ref: "#/components/schemas/ProdutoGravado" } } }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "409": { $ref: "#/components/responses/Conflito" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /produtos/lote:
+    post:
+      tags: [Produtos]
+      summary: Gravar produtos em lote
+      description: Escopo `produtos:gravar`. Até 500 produtos; cada um é gravado ou recusado sozinho.
+      operationId: gravarProdutosEmLote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itens]
+              properties:
+                itens:
+                  type: array
+                  maxItems: 500
+                  items:
+                    allOf:
+                      - $ref: "#/components/schemas/ProdutoEntrada"
+                      - type: object
+                        required: [codigo]
+                        properties: { codigo: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/ResultadoDoLote" }
+
+  # ---------------------------------------------------------------- variações
+  /variacoes:
+    get:
+      tags: [Variações]
+      summary: Listar variações
+      description: Escopo `produtos:ler`.
+      operationId: listarVariacoes
+      parameters:
+        - $ref: "#/components/parameters/alterados_desde"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limite"
+        - name: produto
+          in: query
+          schema: { type: string }
+          description: Código do produto.
+      responses:
+        "200":
+          description: Página de variações.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Pagina"
+                  - type: object
+                    properties:
+                      itens: { type: array, items: { $ref: "#/components/schemas/Variacao" } }
+  /variacoes/{codigo}:
+    parameters:
+      - $ref: "#/components/parameters/codigo"
+    get:
+      tags: [Variações]
+      summary: Ler uma variação
+      operationId: lerVariacao
+      responses:
+        "200":
+          description: A variação.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Variacao" } } }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    put:
+      tags: [Variações]
+      summary: Criar ou atualizar uma variação
+      description: |
+        Escopo `produtos:gravar`. O `codigo` é o SKU da variação. Para criar, informe `produto` e `atributos`.
+        Opção de atributo que não existe é criada; atributo não (crie antes em `/atributos`).
+      operationId: gravarVariacao
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/VariacaoEntrada" } } }
+      responses:
+        "200":
+          description: Atualizada.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Variacao" } } }
+        "201":
+          description: Criada.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Variacao" } } }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /variacoes/lote:
+    post:
+      tags: [Variações]
+      summary: Gravar variações em lote
+      description: Escopo `produtos:gravar`. Até 500. O caminho mais leve para mandar preço e estoque do ERP.
+      operationId: gravarVariacoesEmLote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itens]
+              properties:
+                itens:
+                  type: array
+                  maxItems: 500
+                  items:
+                    allOf:
+                      - $ref: "#/components/schemas/VariacaoEntrada"
+                      - type: object
+                        required: [codigo]
+                        properties: { codigo: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/ResultadoDoLote" }
+
+  # --------------------------------------------------------------- categorias
+  /categorias:
+    get:
+      tags: [Categorias]
+      summary: Listar categorias
+      description: Escopo `categorias:ler`.
+      operationId: listarCategorias
+      parameters:
+        - $ref: "#/components/parameters/alterados_desde"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limite"
+      responses:
+        "200":
+          description: Página de categorias.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Pagina"
+                  - type: object
+                    properties:
+                      itens: { type: array, items: { $ref: "#/components/schemas/Categoria" } }
+  /categorias/{codigo}:
+    parameters:
+      - $ref: "#/components/parameters/codigo"
+    get:
+      tags: [Categorias]
+      summary: Ler uma categoria
+      operationId: lerCategoria
+      responses:
+        "200":
+          description: A categoria.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Categoria" } } }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    put:
+      tags: [Categorias]
+      summary: Criar ou atualizar uma categoria
+      description: |
+        Escopo `categorias:gravar`. São no máximo dois níveis: categoria principal e subcategoria. Uma subcategoria
+        não pode ter `categoria_pai`.
+      operationId: gravarCategoria
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CategoriaEntrada" } } }
+      responses:
+        "200": { description: Atualizada., content: { application/json: { schema: { $ref: "#/components/schemas/Categoria" } } } }
+        "201": { description: Criada., content: { application/json: { schema: { $ref: "#/components/schemas/Categoria" } } } }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /categorias/lote:
+    post:
+      tags: [Categorias]
+      summary: Gravar categorias em lote
+      description: Escopo `categorias:gravar`. Até 500. Mande as principais antes das subcategorias.
+      operationId: gravarCategoriasEmLote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itens]
+              properties:
+                itens:
+                  type: array
+                  maxItems: 500
+                  items:
+                    allOf:
+                      - $ref: "#/components/schemas/CategoriaEntrada"
+                      - { type: object, required: [codigo], properties: { codigo: { type: string } } }
+      responses:
+        "200": { $ref: "#/components/responses/ResultadoDoLote" }
+
+  # ---------------------------------------------------------------- atributos
+  /atributos:
+    get:
+      tags: [Atributos]
+      summary: Listar atributos
+      description: Escopo `atributos:ler`.
+      operationId: listarAtributos
+      parameters:
+        - $ref: "#/components/parameters/alterados_desde"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limite"
+      responses:
+        "200":
+          description: Página de atributos.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Pagina"
+                  - type: object
+                    properties:
+                      itens: { type: array, items: { $ref: "#/components/schemas/Atributo" } }
+  /atributos/{codigo}:
+    parameters:
+      - $ref: "#/components/parameters/codigo"
+    get:
+      tags: [Atributos]
+      summary: Ler um atributo
+      operationId: lerAtributo
+      responses:
+        "200": { description: O atributo., content: { application/json: { schema: { $ref: "#/components/schemas/Atributo" } } } }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    put:
+      tags: [Atributos]
+      summary: Criar ou atualizar um atributo
+      description: |
+        Escopo `atributos:gravar`. As `opcoes` enviadas são criadas ou atualizadas pelo `valor`; opção que não veio
+        fica como está.
+      operationId: gravarAtributo
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AtributoEntrada" } } }
+      responses:
+        "200": { description: Atualizado., content: { application/json: { schema: { $ref: "#/components/schemas/Atributo" } } } }
+        "201": { description: Criado., content: { application/json: { schema: { $ref: "#/components/schemas/Atributo" } } } }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /atributos/lote:
+    post:
+      tags: [Atributos]
+      summary: Gravar atributos em lote
+      operationId: gravarAtributosEmLote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itens]
+              properties:
+                itens:
+                  type: array
+                  maxItems: 500
+                  items:
+                    allOf:
+                      - $ref: "#/components/schemas/AtributoEntrada"
+                      - { type: object, required: [codigo], properties: { codigo: { type: string } } }
+      responses:
+        "200": { $ref: "#/components/responses/ResultadoDoLote" }
+
+  # ----------------------------------------------------------- características
+  /caracteristicas:
+    get:
+      tags: [Características]
+      summary: Listar características
+      description: Escopo `caracteristicas:ler`.
+      operationId: listarCaracteristicas
+      parameters:
+        - $ref: "#/components/parameters/alterados_desde"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limite"
+      responses:
+        "200":
+          description: Página de características.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Pagina"
+                  - type: object
+                    properties:
+                      itens: { type: array, items: { $ref: "#/components/schemas/Caracteristica" } }
+  /caracteristicas/{codigo}:
+    parameters:
+      - $ref: "#/components/parameters/codigo"
+    get:
+      tags: [Características]
+      summary: Ler uma característica
+      operationId: lerCaracteristica
+      responses:
+        "200": { description: A característica., content: { application/json: { schema: { $ref: "#/components/schemas/Caracteristica" } } } }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    put:
+      tags: [Características]
+      summary: Criar ou atualizar uma característica
+      description: Escopo `caracteristicas:gravar`. O valor de cada produto vai no próprio produto (`caracteristicas`).
+      operationId: gravarCaracteristica
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CaracteristicaEntrada" } } }
+      responses:
+        "200": { description: Atualizada., content: { application/json: { schema: { $ref: "#/components/schemas/Caracteristica" } } } }
+        "201": { description: Criada., content: { application/json: { schema: { $ref: "#/components/schemas/Caracteristica" } } } }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /caracteristicas/lote:
+    post:
+      tags: [Características]
+      summary: Gravar características em lote
+      operationId: gravarCaracteristicasEmLote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itens]
+              properties:
+                itens:
+                  type: array
+                  maxItems: 500
+                  items:
+                    allOf:
+                      - $ref: "#/components/schemas/CaracteristicaEntrada"
+                      - { type: object, required: [codigo], properties: { codigo: { type: string } } }
+      responses:
+        "200": { $ref: "#/components/responses/ResultadoDoLote" }
+
+  # ----------------------------------------------------------- tabelas de preço
+  /tabelas-de-preco:
+    get:
+      tags: [Tabelas de preço]
+      summary: Listar tabelas de preço
+      description: Escopo `tabelas_de_preco:ler`.
+      operationId: listarTabelasDePreco
+      parameters:
+        - $ref: "#/components/parameters/alterados_desde"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limite"
+      responses:
+        "200":
+          description: Página de tabelas.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Pagina"
+                  - type: object
+                    properties:
+                      itens: { type: array, items: { $ref: "#/components/schemas/TabelaDePreco" } }
+  /tabelas-de-preco/{codigo}:
+    parameters:
+      - $ref: "#/components/parameters/codigo"
+    get:
+      tags: [Tabelas de preço]
+      summary: Ler uma tabela de preço
+      operationId: lerTabelaDePreco
+      responses:
+        "200": { description: A tabela., content: { application/json: { schema: { $ref: "#/components/schemas/TabelaDePreco" } } } }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    put:
+      tags: [Tabelas de preço]
+      summary: Criar ou atualizar uma tabela de preço
+      description: |
+        Escopo `tabelas_de_preco:gravar`. Os `itens` enviados são gravados por produto/variação; item que não veio
+        fica como está. Para tirar um item, envie `"remover": true` nele. Quem usa a tabela é definido no cliente
+        (`tabela_de_preco`).
+      operationId: gravarTabelaDePreco
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TabelaDePrecoEntrada" } } }
+      responses:
+        "200": { description: Atualizada., content: { application/json: { schema: { $ref: "#/components/schemas/TabelaDePreco" } } } }
+        "201": { description: Criada., content: { application/json: { schema: { $ref: "#/components/schemas/TabelaDePreco" } } } }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /tabelas-de-preco/lote:
+    post:
+      tags: [Tabelas de preço]
+      summary: Gravar tabelas de preço em lote
+      operationId: gravarTabelasDePrecoEmLote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itens]
+              properties:
+                itens:
+                  type: array
+                  maxItems: 500
+                  items:
+                    allOf:
+                      - $ref: "#/components/schemas/TabelaDePrecoEntrada"
+                      - { type: object, required: [codigo], properties: { codigo: { type: string } } }
+      responses:
+        "200": { $ref: "#/components/responses/ResultadoDoLote" }
+
+  # ----------------------------------------------------------------- clientes
+  /clientes:
+    get:
+      tags: [Clientes]
+      summary: Listar clientes
+      description: Escopo `clientes:ler`. Traz leads e clientes; filtre com `situacao`.
+      operationId: listarClientes
+      parameters:
+        - $ref: "#/components/parameters/alterados_desde"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limite"
+        - name: situacao
+          in: query
+          schema: { type: string, enum: [lead, cliente] }
+        - name: aprovacao
+          in: query
+          schema: { type: string, enum: [pendente, aprovado, recusado] }
+      responses:
+        "200":
+          description: Página de clientes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Pagina"
+                  - type: object
+                    properties:
+                      itens: { type: array, items: { $ref: "#/components/schemas/Cliente" } }
+  /clientes/{codigo}:
+    parameters:
+      - $ref: "#/components/parameters/codigo"
+    get:
+      tags: [Clientes]
+      summary: Ler um cliente
+      operationId: lerCliente
+      responses:
+        "200": { description: O cliente., content: { application/json: { schema: { $ref: "#/components/schemas/Cliente" } } } }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    put:
+      tags: [Clientes]
+      summary: Criar ou atualizar um cliente
+      description: |
+        Escopo `clientes:gravar`. Se o código não existe mas já há um cliente com o mesmo CNPJ ou CPF, a chamada
+        recusa com `409` e diz o código dele, para não duplicar.
+      operationId: gravarCliente
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ClienteEntrada" } } }
+      responses:
+        "200": { description: Atualizado., content: { application/json: { schema: { $ref: "#/components/schemas/Cliente" } } } }
+        "201": { description: Criado., content: { application/json: { schema: { $ref: "#/components/schemas/Cliente" } } } }
+        "409": { $ref: "#/components/responses/Conflito" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /clientes/lote:
+    post:
+      tags: [Clientes]
+      summary: Gravar clientes em lote
+      operationId: gravarClientesEmLote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itens]
+              properties:
+                itens:
+                  type: array
+                  maxItems: 500
+                  items:
+                    allOf:
+                      - $ref: "#/components/schemas/ClienteEntrada"
+                      - { type: object, required: [codigo], properties: { codigo: { type: string } } }
+      responses:
+        "200": { $ref: "#/components/responses/ResultadoDoLote" }
+
+  # ----------------------------------------------------------- representantes
+  /representantes:
+    get:
+      tags: [Representantes]
+      summary: Listar representantes
+      description: Escopo `representantes:ler`.
+      operationId: listarRepresentantes
+      parameters:
+        - $ref: "#/components/parameters/alterados_desde"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limite"
+      responses:
+        "200":
+          description: Página de representantes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Pagina"
+                  - type: object
+                    properties:
+                      itens: { type: array, items: { $ref: "#/components/schemas/Representante" } }
+  /representantes/{codigo}:
+    parameters:
+      - $ref: "#/components/parameters/codigo"
+    get:
+      tags: [Representantes]
+      summary: Ler um representante
+      operationId: lerRepresentante
+      responses:
+        "200": { description: O representante., content: { application/json: { schema: { $ref: "#/components/schemas/Representante" } } } }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    put:
+      tags: [Representantes]
+      summary: Criar ou atualizar um representante
+      description: |
+        Escopo `representantes:gravar`. Criar pela API cadastra o representante **sem convite e sem acesso ao
+        painel**: ele já pode ser responsável por clientes e pedidos. O convite e o acesso são feitos no painel.
+
+        Todo representante cadastrado ocupa uma vaga do plano do aplicativo Representantes. A API só cria quando há
+        vaga livre; sem vaga, a resposta é `422` com `limite_do_plano`, e o cadastro extra é feito pelo painel.
+      operationId: gravarRepresentante
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PessoaDaRedeEntrada" } } }
+      responses:
+        "200": { description: Atualizado., content: { application/json: { schema: { $ref: "#/components/schemas/Representante" } } } }
+        "201": { description: Criado., content: { application/json: { schema: { $ref: "#/components/schemas/Representante" } } } }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /representantes/lote:
+    post:
+      tags: [Representantes]
+      summary: Gravar representantes em lote
+      operationId: gravarRepresentantesEmLote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itens]
+              properties:
+                itens:
+                  type: array
+                  maxItems: 500
+                  items:
+                    allOf:
+                      - $ref: "#/components/schemas/PessoaDaRedeEntrada"
+                      - { type: object, required: [codigo], properties: { codigo: { type: string } } }
+      responses:
+        "200": { $ref: "#/components/responses/ResultadoDoLote" }
+
+  # ---------------------------------------------------------------- vendedores
+  /vendedores:
+    get:
+      tags: [Vendedores]
+      summary: Listar vendedores
+      description: Escopo `vendedores:ler`.
+      operationId: listarVendedores
+      parameters:
+        - $ref: "#/components/parameters/alterados_desde"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limite"
+      responses:
+        "200":
+          description: Página de vendedores.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Pagina"
+                  - type: object
+                    properties:
+                      itens: { type: array, items: { $ref: "#/components/schemas/Vendedor" } }
+  /vendedores/{codigo}:
+    parameters:
+      - $ref: "#/components/parameters/codigo"
+    get:
+      tags: [Vendedores]
+      summary: Ler um vendedor
+      operationId: lerVendedor
+      responses:
+        "200": { description: O vendedor., content: { application/json: { schema: { $ref: "#/components/schemas/Vendedor" } } } }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    put:
+      tags: [Vendedores]
+      summary: Criar ou atualizar um vendedor
+      description: |
+        Escopo `vendedores:gravar`. Mesma regra dos representantes: sem convite e sem acesso ao painel, e só cria
+        quando o plano do aplicativo Vendedores tem vaga livre (senão, `422` com `limite_do_plano`).
+      operationId: gravarVendedor
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PessoaDaRedeEntrada" } } }
+      responses:
+        "200": { description: Atualizado., content: { application/json: { schema: { $ref: "#/components/schemas/Vendedor" } } } }
+        "201": { description: Criado., content: { application/json: { schema: { $ref: "#/components/schemas/Vendedor" } } } }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /vendedores/lote:
+    post:
+      tags: [Vendedores]
+      summary: Gravar vendedores em lote
+      operationId: gravarVendedoresEmLote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itens]
+              properties:
+                itens:
+                  type: array
+                  maxItems: 500
+                  items:
+                    allOf:
+                      - $ref: "#/components/schemas/PessoaDaRedeEntrada"
+                      - { type: object, required: [codigo], properties: { codigo: { type: string } } }
+      responses:
+        "200": { $ref: "#/components/responses/ResultadoDoLote" }
+
+  # ------------------------------------------------------------------ pedidos
+  /pedidos:
+    get:
+      tags: [Pedidos]
+      summary: Listar pedidos
+      description: |
+        Escopo `pedidos:ler`. Carrinhos abandonados não entram. Para importar os pedidos no ERP, chame com
+        `alterados_desde` e grave no Linqui o `codigo_erp` de cada pedido importado.
+      operationId: listarPedidos
+      parameters:
+        - $ref: "#/components/parameters/alterados_desde"
+        - $ref: "#/components/parameters/cursor"
+        - $ref: "#/components/parameters/limite"
+        - name: sem_codigo_erp
+          in: query
+          schema: { type: boolean }
+          description: "`true` traz só os pedidos que o ERP ainda não importou."
+      responses:
+        "200":
+          description: Página de pedidos.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Pagina"
+                  - type: object
+                    properties:
+                      itens: { type: array, items: { $ref: "#/components/schemas/Pedido" } }
+  /pedidos/{codigo}:
+    parameters:
+      - $ref: "#/components/parameters/codigo"
+    get:
+      tags: [Pedidos]
+      summary: Ler um pedido
+      description: Escopo `pedidos:ler`. Aceita o código do Linqui ou o `codigo_erp`.
+      operationId: lerPedido
+      responses:
+        "200": { description: O pedido., content: { application/json: { schema: { $ref: "#/components/schemas/Pedido" } } } }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+    put:
+      tags: [Pedidos]
+      summary: Atualizar um pedido
+      description: |
+        Escopo `pedidos:gravar`. Muda a `situacao` (e, se quiser, o `status` próprio da empresa dentro dela) e o
+        `codigo_erp`. Itens e valores não mudam pela API, e pedido não é criado por ela: um código que não existe
+        volta `404`.
+
+        Só `status`, sem `situacao`, leva o pedido ao status com esse nome. Se a empresa usa status próprios, uma
+        `situacao` sem `status` pode pedir o nome do status: a resposta `422` lista os nomes possíveis.
+      operationId: gravarPedido
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PedidoEntrada" } } }
+      responses:
+        "200": { description: Atualizado., content: { application/json: { schema: { $ref: "#/components/schemas/Pedido" } } } }
+        "404": { $ref: "#/components/responses/NaoEncontrado" }
+        "422": { $ref: "#/components/responses/Invalido" }
+  /pedidos/lote:
+    post:
+      tags: [Pedidos]
+      summary: Gravar pedidos em lote
+      description: Escopo `pedidos:gravar`. Útil para devolver de uma vez o `codigo_erp` e a situação de vários pedidos.
+      operationId: gravarPedidosEmLote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [itens]
+              properties:
+                itens:
+                  type: array
+                  maxItems: 500
+                  items:
+                    allOf:
+                      - $ref: "#/components/schemas/PedidoEntrada"
+                      - { type: object, required: [codigo], properties: { codigo: { type: string } } }
+      responses:
+        "200": { $ref: "#/components/responses/ResultadoDoLote" }
+
+webhooks:
+  pedido.criado:
+    post:
+      tags: [Webhooks]
+      summary: Pedido novo
+      description: Um pedido entrou no Linqui (catálogo, painel, representante ou API). Carrinho abandonado não avisa.
+      parameters:
+        - $ref: "#/components/parameters/assinatura"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Evento"
+                - type: object
+                  properties:
+                    evento: { const: pedido.criado }
+                    dados: { $ref: "#/components/schemas/Pedido" }
+      responses:
+        "200": { description: Recebido. Qualquer `2xx` serve. }
+  pedido.situacao_alterada:
+    post:
+      tags: [Webhooks]
+      summary: Pedido mudou de situação
+      description: |
+        A situação do pedido mudou (por exemplo, de `novo` para `em_andamento`). Mudança de status dentro da mesma
+        situação também avisa, inclusive a feita pela própria API.
+      parameters:
+        - $ref: "#/components/parameters/assinatura"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Evento"
+                - type: object
+                  properties:
+                    evento: { const: pedido.situacao_alterada }
+                    situacao_anterior: { $ref: "#/components/schemas/SituacaoDoPedido" }
+                    dados: { $ref: "#/components/schemas/Pedido" }
+      responses:
+        "200": { description: Recebido. }
+  cliente.criado:
+    post:
+      tags: [Webhooks]
+      summary: Cliente novo
+      description: Um cliente ou lead se cadastrou no catálogo, foi cadastrado no painel ou entrou pelo CRM.
+      parameters:
+        - $ref: "#/components/parameters/assinatura"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/Evento"
+                - type: object
+                  properties:
+                    evento: { const: cliente.criado }
+                    dados: { $ref: "#/components/schemas/Cliente" }
+      responses:
+        "200": { description: Recebido. }
+
+components:
+  securitySchemes:
+    chave:
+      type: http
+      scheme: bearer
+      bearerFormat: "lq_<48 caracteres>"
+      description: Chave criada no painel. Aparece uma vez só; o Linqui guarda apenas o hash.
+
+  parameters:
+    codigo:
+      name: codigo
+      in: path
+      required: true
+      description: Código do registro (o do ERP ou o do Linqui). Até 60 caracteres; use URL-encode se tiver `/`.
+      schema: { type: string, maxLength: 60 }
+    alterados_desde:
+      name: alterados_desde
+      in: query
+      description: Data e hora ISO 8601. Só registros criados ou alterados a partir dela.
+      schema: { type: string, format: date-time, examples: ["2026-12-19T08:00:00-03:00"] }
+    cursor:
+      name: cursor
+      in: query
+      description: O `proximo_cursor` da página anterior.
+      schema: { type: string }
+    limite:
+      name: limite
+      in: query
+      description: Itens por página.
+      schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+    assinatura:
+      name: Linqui-Assinatura
+      in: header
+      required: true
+      description: |
+        `t=<unix>,v1=<hex>`. `v1` é o HMAC-SHA256 de `<t>.<corpo cru>` com o segredo do webhook. Recuse avisos com
+        `t` de mais de 5 minutos.
+      schema: { type: string, examples: ["t=1766138400,v1=5f2b…"] }
+
+  responses:
+    NaoAutorizado:
+      description: Chave ausente, inválida ou revogada.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
+    SemEscopo:
+      description: A chave não tem o escopo desta chamada.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
+    NaoEncontrado:
+      description: Nenhum registro com este código.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
+    Conflito:
+      description: O dado já pertence a outro registro (SKU, CNPJ…).
+      content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
+    Invalido:
+      description: Algum campo não passou nas regras. `campos` diz quais.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
+    LimiteDeChamadas:
+      description: Mais de 120 chamadas no minuto. Espere os segundos de `Retry-After`.
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Erro" } } }
+    ResultadoDoLote:
+      description: O resultado de cada item, na mesma ordem do envio.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              criados: { type: integer }
+              atualizados: { type: integer }
+              com_erro: { type: integer }
+              resultados:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    codigo: { type: string }
+                    resultado: { type: string, enum: [criado, atualizado, erro] }
+                    erro: { $ref: "#/components/schemas/DetalheDoErro" }
+
+  schemas:
+    Dinheiro:
+      type: string
+      pattern: "^\\d+\\.\\d{2}$"
+      description: Valor em reais, com ponto e duas casas.
+      examples: ["119.90"]
+    Codigo:
+      type: string
+      maxLength: 60
+      description: Código do registro.
+    Pagina:
+      type: object
+      properties:
+        proximo_cursor:
+          type: [string, "null"]
+          description: Envie em `cursor` para a próxima página. `null` = acabou.
+    Erro:
+      type: object
+      properties:
+        erro: { $ref: "#/components/schemas/DetalheDoErro" }
+    DetalheDoErro:
+      type: object
+      properties:
+        tipo:
+          type: string
+          enum:
+            - nao_autorizado
+            - sem_escopo
+            - fora_do_plano
+            - nao_encontrado
+            - metodo_nao_permitido
+            - campo_invalido
+            - conflito
+            - limite_do_plano
+            - campo_do_erp
+            - limite_de_chamadas
+            - erro_interno
+        mensagem: { type: string }
+        campos: { type: array, items: { type: string } }
+      description: |
+        `nao_autorizado` 401 (chave ausente, inválida ou revogada) · `sem_escopo` e `fora_do_plano` 403 ·
+        `nao_encontrado` 404 · `metodo_nao_permitido` 405 · `conflito` 409 · `campo_invalido`, `limite_do_plano` e
+        `campo_do_erp` 422 · `limite_de_chamadas` 429 · `erro_interno` 500.
+    Datas:
+      type: object
+      properties:
+        criado_em: { type: string, format: date-time, readOnly: true }
+        alterado_em: { type: string, format: date-time, readOnly: true }
+
+    # ---------------------------------------------------------------- produto
+    ProdutoEntrada:
+      type: object
+      properties:
+        nome: { type: string, maxLength: 200, description: Obrigatório para criar. }
+        descricao: { type: [string, "null"], description: Texto ou HTML simples. }
+        ativo:
+          type: boolean
+          description: Aparece nos catálogos. Só fica ativo com pelo menos uma imagem; sem imagem, o produto é criado inativo.
+        preco: { $ref: "#/components/schemas/Dinheiro", description: Preço de venda. Obrigatório para criar. }
+        preco_promocional:
+          oneOf: [{ $ref: "#/components/schemas/Dinheiro" }, { type: "null" }]
+          description: Menor que o preço. `null` tira a promoção.
+        preco_custo:
+          oneOf: [{ $ref: "#/components/schemas/Dinheiro" }, { type: "null" }]
+          description: Só a empresa vê. Em produto com variações, vai em cada variação.
+        estoque: { type: integer, minimum: 0, description: Em produto com variações, vale o estoque de cada variação. }
+        categoria: { type: [string, "null"], description: Código da categoria principal do produto. }
+        outras_categorias: { type: array, items: { type: string }, description: Códigos de outras categorias em que o produto também aparece. }
+        imagens: { type: array, items: { type: string, format: uri }, description: URLs http(s), na ordem. O Linqui copia e otimiza cada uma. }
+        gtin: { type: [string, "null"], description: Código de barras (EAN). }
+        mpn: { type: [string, "null"], description: Código do fabricante. }
+        ncm: { type: [string, "null"] }
+        cest: { type: [string, "null"] }
+        peso_kg: { type: [number, "null"] }
+        largura_cm: { type: [number, "null"] }
+        altura_cm: { type: [number, "null"] }
+        comprimento_cm: { type: [number, "null"] }
+        destaque: { type: boolean }
+        novidade: { type: boolean }
+        caracteristicas:
+          type: object
+          additionalProperties: { type: string }
+          description: 'Código da característica → valor. Substitui as características do produto: a que não vier sai. Ex.: { "MATERIAL": "Aço inox" }.'
+          examples: [{ "MATERIAL": "Aço inox", "GARANTIA": "12 meses" }]
+        variacoes:
+          type: array
+          maxItems: 300
+          items: { $ref: "#/components/schemas/VariacaoNoProduto" }
+          description: Cria ou atualiza cada variação pelo código (SKU). Variação que não vier fica como está.
+    Produto:
+      allOf:
+        - type: object
+          properties:
+            codigo: { $ref: "#/components/schemas/Codigo", description: O SKU. }
+            origem: { type: [string, "null"], readOnly: true, description: "De onde o cadastro vem: `api`, `bling`, `tiny`… ou `null` (painel)." }
+        - $ref: "#/components/schemas/ProdutoEntrada"
+        - type: object
+          properties:
+            variacoes: { type: array, items: { $ref: "#/components/schemas/Variacao" } }
+        - $ref: "#/components/schemas/Datas"
+      examples:
+        - codigo: "CAD-1020"
+          nome: "Cadeira Torvano Office"
+          ativo: true
+          preco: "899.00"
+          preco_promocional: "799.00"
+          estoque: 0
+          categoria: "MOVEIS-ESCRITORIO"
+          imagens: ["https://imagens.linqui.app/…/cadeira.jpg"]
+          variacoes:
+            - codigo: "CAD-1020-PRETO"
+              atributos: { "Cor": "Preto" }
+              preco: "899.00"
+              estoque: 32
+              ativo: true
+          criado_em: "2026-12-10T14:00:00-03:00"
+          alterado_em: "2026-12-19T09:12:00-03:00"
+    ProdutoGravado:
+      allOf:
+        - $ref: "#/components/schemas/Produto"
+        - type: object
+          properties:
+            avisos: { type: array, items: { type: string }, description: "Ex.: produto salvo inativo por falta de imagem." }
+
+    # ---------------------------------------------------------------- variação
+    VariacaoNoProduto:
+      type: object
+      required: [codigo]
+      properties:
+        codigo: { $ref: "#/components/schemas/Codigo", description: O SKU da variação. }
+        atributos:
+          type: object
+          additionalProperties: { type: string }
+          description: Nome do atributo → opção. Obrigatório para criar.
+          examples: [{ "Cor": "Azul", "Tamanho": "M" }]
+        preco: { oneOf: [{ $ref: "#/components/schemas/Dinheiro" }, { type: "null" }], description: "`null` = preço do produto." }
+        preco_promocional: { oneOf: [{ $ref: "#/components/schemas/Dinheiro" }, { type: "null" }] }
+        preco_custo: { oneOf: [{ $ref: "#/components/schemas/Dinheiro" }, { type: "null" }] }
+        estoque: { type: integer, minimum: 0 }
+        ativo: { type: boolean }
+        gtin: { type: [string, "null"] }
+        imagens: { type: array, items: { type: string, format: uri } }
+    VariacaoEntrada:
+      allOf:
+        - type: object
+          properties:
+            produto: { type: string, description: Código do produto. Obrigatório para criar. }
+        - $ref: "#/components/schemas/VariacaoNoProduto"
+    Variacao:
+      allOf:
+        - $ref: "#/components/schemas/VariacaoEntrada"
+        - type: object
+          properties:
+            nome: { type: string, readOnly: true, description: Como o catálogo mostra, ex. "Azul / M". }
+        - $ref: "#/components/schemas/Datas"
+
+    # --------------------------------------------------------------- categoria
+    CategoriaEntrada:
+      type: object
+      properties:
+        nome: { type: string, description: Obrigatório para criar. }
+        categoria_pai: { type: [string, "null"], description: Código da categoria principal, quando esta é subcategoria. }
+        ordem: { type: integer }
+        imagem: { type: [string, "null"], format: uri }
+    Categoria:
+      allOf:
+        - type: object
+          properties:
+            codigo: { $ref: "#/components/schemas/Codigo" }
+        - $ref: "#/components/schemas/CategoriaEntrada"
+        - $ref: "#/components/schemas/Datas"
+
+    # ---------------------------------------------------------------- atributo
+    AtributoEntrada:
+      type: object
+      properties:
+        nome: { type: string, description: "Ex.: Cor, Tamanho. Obrigatório para criar." }
+        tipo: { type: string, enum: [texto, cor, imagem], default: texto }
+        ordem: { type: integer }
+        opcoes:
+          type: array
+          items:
+            type: object
+            required: [valor]
+            properties:
+              valor: { type: string, examples: ["Azul"] }
+              cor: { type: [string, "null"], description: "Hex, quando o tipo é cor. Ex.: #3182ED." }
+              imagem: { type: [string, "null"], format: uri }
+              ordem: { type: integer }
+    Atributo:
+      allOf:
+        - type: object
+          properties:
+            codigo: { $ref: "#/components/schemas/Codigo" }
+        - $ref: "#/components/schemas/AtributoEntrada"
+        - $ref: "#/components/schemas/Datas"
+
+    # ---------------------------------------------------------- característica
+    CaracteristicaEntrada:
+      type: object
+      properties:
+        nome: { type: string, description: Obrigatório para criar. }
+        tipo: { type: string, enum: [opcoes, texto, numero], default: opcoes }
+        opcoes: { type: array, items: { type: string }, description: Valores possíveis, quando o tipo é `opcoes`. }
+        filtro_no_catalogo: { type: boolean, description: Aparece como filtro no catálogo. }
+        mostrar_no_pedido: { type: boolean }
+    Caracteristica:
+      allOf:
+        - type: object
+          properties:
+            codigo: { $ref: "#/components/schemas/Codigo" }
+        - $ref: "#/components/schemas/CaracteristicaEntrada"
+        - $ref: "#/components/schemas/Datas"
+
+    # ---------------------------------------------------------- tabela de preço
+    ItemDaTabela:
+      type: object
+      required: [produto]
+      properties:
+        produto: { type: string, description: Código do produto. }
+        variacao: { type: [string, "null"], description: Código da variação; vazio vale para o produto todo. }
+        preco: { $ref: "#/components/schemas/Dinheiro", description: Preço fixo nesta tabela. }
+        desconto_percentual: { type: number, minimum: 0, maximum: 100, description: "Desconto sobre o preço do produto, ex.: 12.5." }
+        desconto_reais: { $ref: "#/components/schemas/Dinheiro", description: Desconto em reais sobre o preço do produto. }
+        acrescimo_percentual: { type: number, minimum: 0, description: Acréscimo sobre o preço do produto. }
+        acrescimo_reais: { $ref: "#/components/schemas/Dinheiro", description: Acréscimo em reais sobre o preço do produto. }
+        remover: { type: boolean, description: "`true` tira o preço próprio do produto nesta tabela." }
+      description: Envie um só entre `preco`, `desconto_percentual`, `desconto_reais`, `acrescimo_percentual`, `acrescimo_reais` ou `remover`.
+    TabelaDePrecoEntrada:
+      type: object
+      properties:
+        nome: { type: string, description: Obrigatório para criar. }
+        ativa: { type: boolean }
+        publico:
+          type: string
+          enum: [clientes_da_tabela, cadastrados, todos]
+          default: clientes_da_tabela
+          description: |
+            Para quem a tabela vale: só os clientes ligados a ela (`tabela_de_preco` do cliente), todos os clientes
+            cadastrados ou qualquer visitante do catálogo.
+        quantidade_minima: { type: [integer, "null"], minimum: 1, description: Só vale com esta quantidade de itens no pedido. `null` tira. }
+        itens:
+          type: array
+          maxItems: 5000
+          items: { $ref: "#/components/schemas/ItemDaTabela" }
+          description: Grava só os itens enviados; os outros ficam como estão. Na listagem a tabela vem sem itens.
+    TabelaDePreco:
+      allOf:
+        - type: object
+          properties:
+            codigo: { $ref: "#/components/schemas/Codigo" }
+            prioridade: { type: integer, readOnly: true, description: Quando o cliente cai em mais de uma tabela, vale a de maior prioridade. Ajustada no painel. }
+        - $ref: "#/components/schemas/TabelaDePrecoEntrada"
+        - $ref: "#/components/schemas/Datas"
+
+    # ----------------------------------------------------------------- cliente
+    Endereco:
+      type: object
+      properties:
+        cep: { type: string }
+        logradouro: { type: string }
+        numero: { type: string }
+        complemento: { type: [string, "null"] }
+        bairro: { type: string }
+        cidade: { type: string }
+        uf: { type: string, minLength: 2, maxLength: 2 }
+    ClienteEntrada:
+      type: object
+      properties:
+        nome: { type: string, description: Obrigatório para criar. }
+        tipo_pessoa: { type: string, enum: [fisica, juridica] }
+        razao_social: { type: [string, "null"] }
+        cnpj: { type: [string, "null"], description: Só números ou com máscara. }
+        cpf: { type: [string, "null"] }
+        inscricao_estadual: { type: [string, "null"] }
+        email: { type: [string, "null"], format: email }
+        whatsapp: { type: [string, "null"], description: Com DDD. DDI 55 se não vier outro em `whatsapp_ddi`. }
+        whatsapp_ddi: { type: string, default: "55" }
+        endereco: { $ref: "#/components/schemas/Endereco" }
+        situacao: { type: string, enum: [lead, cliente] }
+        aprovacao: { type: string, enum: [pendente, aprovado, recusado], description: Se o cliente pode ver preços e comprar. }
+        tabela_de_preco: { type: [string, "null"], description: Código da tabela de preço do cliente. }
+        responsavel: { type: [string, "null"], description: Código do representante ou vendedor que cuida do cliente. }
+    Cliente:
+      allOf:
+        - type: object
+          properties:
+            codigo: { $ref: "#/components/schemas/Codigo" }
+            origem: { type: [string, "null"], readOnly: true, description: "Por onde o cliente entrou: catalogo, painel, crm, api…" }
+        - $ref: "#/components/schemas/ClienteEntrada"
+        - $ref: "#/components/schemas/Datas"
+
+    # ------------------------------------------------- representante / vendedor
+    PessoaDaRedeEntrada:
+      type: object
+      properties:
+        nome: { type: string, description: Obrigatório para criar. }
+        email: { type: [string, "null"], format: email }
+        whatsapp: { type: [string, "null"] }
+        whatsapp_ddi: { type: string, default: "55" }
+    Representante:
+      allOf:
+        - type: object
+          properties:
+            codigo: { $ref: "#/components/schemas/Codigo" }
+            acesso: { type: string, enum: [sem_acesso, convidado, ativo], readOnly: true }
+            vendedor_responsavel: { type: [string, "null"], readOnly: true, description: Código do vendedor que acompanha este representante. }
+        - $ref: "#/components/schemas/PessoaDaRedeEntrada"
+        - $ref: "#/components/schemas/Datas"
+    Vendedor:
+      allOf:
+        - type: object
+          properties:
+            codigo: { $ref: "#/components/schemas/Codigo" }
+            acesso: { type: string, enum: [sem_acesso, convidado, ativo], readOnly: true }
+        - $ref: "#/components/schemas/PessoaDaRedeEntrada"
+        - $ref: "#/components/schemas/Datas"
+
+    # ------------------------------------------------------------------ pedido
+    SituacaoDoPedido:
+      type: string
+      enum: [novo, em_andamento, em_espera, concluido, cancelado, arquivado]
+      description: |
+        A situação que vale para integrações. A empresa pode criar status próprios no painel (ex.: "Separando"), mas
+        cada um pertence a uma destas situações; o ERP deve decidir pela situação, nunca pelo nome do status.
+    ItemDoPedido:
+      type: object
+      properties:
+        produto: { type: string, description: Código do produto. }
+        variacao: { type: [string, "null"], description: Código da variação. }
+        nome: { type: string, readOnly: true, description: Nome como estava na hora do pedido. }
+        quantidade: { type: number, exclusiveMinimum: 0 }
+        preco_unitario: { $ref: "#/components/schemas/Dinheiro", readOnly: true }
+        desconto: { $ref: "#/components/schemas/Dinheiro", readOnly: true }
+        total: { $ref: "#/components/schemas/Dinheiro", readOnly: true }
+    Pedido:
+      allOf:
+        - $ref: "#/components/schemas/Datas"
+        - type: object
+          properties:
+            codigo: { $ref: "#/components/schemas/Codigo", description: Número do pedido no Linqui. }
+            codigo_erp: { type: [string, "null"] }
+            situacao: { $ref: "#/components/schemas/SituacaoDoPedido" }
+            status: { type: string, description: "Nome do status que a empresa vê, ex.: Separando." }
+            catalogo: { type: string, description: Endereço (slug) do catálogo em que o pedido foi feito. }
+            cliente:
+              oneOf: [{ $ref: "#/components/schemas/Cliente" }, { type: "null" }]
+              description: O cliente completo, como em `GET /clientes/{codigo}`.
+            responsavel: { type: [string, "null"], description: Código do representante ou vendedor. }
+            itens: { type: array, items: { $ref: "#/components/schemas/ItemDoPedido" } }
+            total: { $ref: "#/components/schemas/Dinheiro" }
+            pagamento:
+              type: object
+              properties:
+                forma: { type: [string, "null"], examples: ["pix", "boleto", "cartao", "a_combinar"] }
+                situacao: { type: [string, "null"], enum: [pendente, pago, recusado, reembolsado, cancelado, null] }
+                pago_em: { type: [string, "null"], format: date-time }
+    PedidoEntrada:
+      type: object
+      properties:
+        situacao: { $ref: "#/components/schemas/SituacaoDoPedido" }
+        status: { type: string, description: Nome de um status próprio da empresa dentro da `situacao`. Opcional. }
+        codigo_erp: { type: [string, "null"], description: Número do pedido no ERP, para o Linqui mostrar e evitar importar duas vezes. }
+      additionalProperties: false
+
+    # ----------------------------------------------------------------- eventos
+    Evento:
+      type: object
+      properties:
+        id: { type: string, description: Único por aviso. Use para não processar o mesmo aviso duas vezes. }
+        evento: { type: string }
+        enviado_em: { type: string, format: date-time }
+        tentativa: { type: integer, description: "1 na primeira entrega. Sem 2xx, o Linqui tenta de novo em 1 min, 5 min, 30 min, 2 h e 12 h." }

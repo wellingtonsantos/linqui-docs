@@ -1,0 +1,44 @@
+---
+title: "Leve os pedidos do Linqui para o ERP"
+sidebarTitle: "Pedidos"
+description: "Os pedidos nascem no Linqui; o ERP busca os que ainda não importou, devolve o número dele em codigo_erp e muda a situação pela API."
+keywords: ["pedidos", "codigo_erp", "situação", "status"]
+---
+
+Os pedidos nascem no Linqui (catálogo, painel ou representante). O ERP lê o pedido, devolve o número dele em `codigo_erp` e muda a situação. Pedido não é criado pela API.
+
+## O fluxo
+
+<Steps>
+  <Step title="Busque os pedidos novos">
+    `GET /pedidos?sem_codigo_erp=true` traz só os que o ERP ainda não importou. Ou receba o webhook `pedido.criado`.
+  </Step>
+  <Step title="Devolva o número do ERP">
+    `PUT /pedidos/{codigo}` com `{ "codigo_erp": "PV-55821" }`. O pedido some da busca `sem_codigo_erp=true` e passa a aceitar esse número no lugar do código do Linqui.
+  </Step>
+  <Step title="Atualize a situação">
+    Conforme o pedido anda no ERP, envie a `situacao` (e, se quiser, o `status`).
+  </Step>
+</Steps>
+
+```bash
+curl -X PUT "https://integracao.linqui.app/v1/pedidos/1042" \
+  -H "Authorization: Bearer lq_SUA_CHAVE" \
+  -H "Content-Type: application/json" \
+  -d '{ "codigo_erp": "PV-55821", "situacao": "em_andamento" }'
+```
+
+O `PUT` de pedido aceita só `situacao`, `status` e `codigo_erp`.
+
+## Situação e status
+
+| Situação | Status padrão do painel |
+| --- | --- |
+| `novo` | Aguardando |
+| `em_andamento` | Confirmado, Aguard. pagamento |
+| `em_espera` | Nenhum: só status próprios da empresa |
+| `concluido` | Pago, Entregue |
+| `cancelado` | Cancelado, Pagamento recusado, Reembolsado |
+| `arquivado` | Arquivado |
+
+A empresa pode criar status próprios no painel (como "Separando"), mas cada um pertence a uma situação. **Decida sempre pela situação, nunca pelo nome do status.** Para usar um status próprio, envie o nome dele em `status` junto da `situacao`; se o nome não existir naquela situação, a resposta `422` lista os nomes aceitos.
