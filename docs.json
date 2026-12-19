@@ -73,7 +73,8 @@
           "integracoes/mercurio-pagamentos",
           "integracoes/meta",
           "integracoes/google-contatos",
-          "integracoes/assistentes-ia"
+          "integracoes/assistentes-ia",
+          "integracoes/api-linqui"
         ]
       },
       "configuracoes",

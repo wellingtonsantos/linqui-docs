@@ -1,0 +1,176 @@
+---
+title: "API do Linqui: ligue qualquer ERP ao Linqui"
+sidebarTitle: "API do Linqui"
+description: "Crie a chave no painel e ligue o ERP ao Linqui pela API: produtos, preços, clientes, rede de vendas e pedidos, com webhooks assinados e sincronização incremental."
+keywords:
+  - "api"
+  - "erp"
+  - "webhook"
+  - "integração"
+  - "chave de api"
+  - "totvs"
+  - "winthor"
+  - "protheus"
+---
+
+**Categoria:** Sistemas de Estoque e ERP
+
+A API do Linqui deixa o ERP da sua empresa (TOTVS Winthor, Protheus, Sankhya ou um sistema próprio) ler e gravar produtos, variações, categorias, atributos, características, tabelas de preço, clientes, representantes, vendedores e pedidos. Quem chama é o ERP, do lado dele: o Linqui não precisa acessar o servidor da empresa.
+
+<Info>
+  A API está nos planos **Pro** e **Scale** do Linqui 3.0.
+</Info>
+
+## Criar a chave
+
+<Steps>
+  <Step title="Abra a integração">
+    No painel, vá em **Integrações → API do Linqui** e clique em **Nova chave**.
+  </Step>
+  <Step title="Dê um nome e escolha o acesso">
+    Use um nome que diga de onde vêm as chamadas (por exemplo, "TOTVS Protheus"). Para cada recurso, escolha **Sem acesso**, **Ler** ou **Ler e gravar**.
+  </Step>
+  <Step title="Guarde a chave">
+    A chave aparece **uma vez só**. Copie e guarde no ERP: o Linqui não mostra de novo. Se perder, crie outra e revogue a antiga.
+  </Step>
+</Steps>
+
+Na mesma tela você edita o acesso de cada chave, revoga uma chave na hora e vê as últimas chamadas, com rota, resultado e tempo de resposta. O registro completo fica 90 dias.
+
+## Fazer a primeira chamada
+
+O endereço da API é `https://integracao.linqui.app/v1`. Envie a chave em todas as chamadas no cabeçalho `Authorization`:
+
+```bash
+curl https://integracao.linqui.app/v1/produtos?limite=10 \
+  -H "Authorization: Bearer lq_SUA_CHAVE"
+```
+
+## Como a API funciona
+
+- **Código.** Todo registro é identificado pelo `codigo`: o código que o ERP já usa ou, se o registro nasceu no Linqui, o código que o Linqui deu (como `CLI-4F7K2Q9A`). Em produto e variação, o código é o SKU.
+- **Criar e atualizar é a mesma chamada.** `PUT /<recurso>/{codigo}` cria o registro se o código não existe e, se existe, muda só os campos enviados. Um código no formato do Linqui que não existe não cria nada: volta `404`.
+- **Dinheiro em reais.** Valores são texto com ponto decimal e duas casas: `"119.90"`.
+- **Mesmas regras do painel.** O que se grava pela API passa pelas regras do cadastro: nome obrigatório, promoção menor que o preço, SKU único, limite do plano e produto ativo só com imagem.
+
+```bash
+curl -X PUT https://integracao.linqui.app/v1/produtos/CAD-1020 \
+  -H "Authorization: Bearer lq_SUA_CHAVE" \
+  -H "Content-Type: application/json" \
+  -d '{ "nome": "Cadeira Torvano Office", "preco": "899.00", "preco_promocional": "799.00", "estoque": 12 }'
+```
+
+## Recursos
+
+| Recurso | Rota | Acesso na chave |
+| --- | --- | --- |
+| Produtos | `/produtos` | `produtos` |
+| Variações | `/variacoes` | `produtos` |
+| Categorias | `/categorias` | `categorias` |
+| Atributos | `/atributos` | `atributos` |
+| Características | `/caracteristicas` | `caracteristicas` |
+| Tabelas de preço | `/tabelas-de-preco` | `tabelas_de_preco` |
+| Clientes | `/clientes` | `clientes` |
+| Representantes | `/representantes` | `representantes` |
+| Vendedores | `/vendedores` | `vendedores` |
+| Pedidos | `/pedidos` | `pedidos` |
+
+Cada recurso tem as mesmas rotas:
+
+| Chamada | O que faz |
+| --- | --- |
+| `GET /<recurso>` | Lista em páginas, com `alterados_desde`, `cursor` e `limite` |
+| `GET /<recurso>/{codigo}` | Lê um registro |
+| `PUT /<recurso>/{codigo}` | Cria ou atualiza um registro |
+| `POST /<recurso>/lote` | Grava até 500 registros, com o resultado de cada um |
+
+<Note>
+  Os pedidos nascem no Linqui (catálogo, painel ou representante). O ERP lê o pedido, devolve o número dele em `codigo_erp` e muda a `situacao` (`novo`, `em_andamento`, `em_espera`, `concluido`, `cancelado` ou `arquivado`). Pedido não é criado pela API. Decida sempre pela situação, nunca pelo nome do status, porque cada empresa pode criar status próprios.
+</Note>
+
+Representantes e vendedores ocupam as vagas do plano do aplicativo. Sem vaga, o cadastro volta com o erro `limite_do_plano`: aumente o plano pelo painel.
+
+## Sincronizar só o que mudou
+
+`GET /<recurso>?alterados_desde=<data>` devolve o que foi criado ou alterado desde a data, em páginas. Siga o `proximo_cursor` até ele vir `null` e guarde a data da chamada para a próxima rodada.
+
+```bash
+curl "https://integracao.linqui.app/v1/pedidos?alterados_desde=2026-12-19T08:00:00-03:00" \
+  -H "Authorization: Bearer lq_SUA_CHAVE"
+```
+
+Cada página traz até 500 registros (100 por padrão). Produtos e pedidos vêm completos, então a página deles vai até 100.
+
+## Gravar em lote
+
+`POST /<recurso>/lote` recebe `{ "itens": [...] }` com até 500 registros, cada um com o seu `codigo`. Cada item é gravado ou recusado sozinho, e a resposta diz o resultado de cada um, na mesma ordem do envio:
+
+```json
+{
+  "criados": 1,
+  "atualizados": 1,
+  "com_erro": 1,
+  "resultados": [
+    { "codigo": "CAD-1020", "resultado": "atualizado" },
+    { "codigo": "CAD-1021", "resultado": "criado" },
+    { "codigo": "CAD-1022", "resultado": "erro", "erro": { "tipo": "campo_invalido", "mensagem": "Preço promocional deve ser menor que o preço.", "campos": ["preco_promocional"] } }
+  ]
+}
+```
+
+## Webhooks
+
+O Linqui avisa o ERP na hora em três eventos:
+
+| Evento | Quando |
+| --- | --- |
+| `pedido.criado` | Um pedido entrou no Linqui. Carrinho abandonado não avisa. |
+| `pedido.situacao_alterada` | A situação ou o status do pedido mudou, inclusive pela própria API. Traz `situacao_anterior`. |
+| `cliente.criado` | Um cliente se cadastrou no catálogo, foi cadastrado no painel ou entrou pelo CRM. |
+
+Cadastre o endereço (sempre `https://`) e os eventos em **Integrações → API do Linqui → Webhooks**. O segredo do webhook aparece uma vez só, quando você cria o endereço.
+
+Cada aviso traz `id`, `evento`, `enviado_em`, `tentativa` e os dados completos em `dados`. Responda com qualquer `2xx`. Sem resposta `2xx`, o Linqui tenta de novo em 1 min, 5 min, 30 min, 2 h e 12 h. Use o `id` para não processar o mesmo aviso duas vezes.
+
+### Conferir a assinatura
+
+Todo aviso vem com o cabeçalho `Linqui-Assinatura` no formato `t=<unix>,v1=<hex>`. O `v1` é o HMAC-SHA256 de `<t>.<corpo cru>` com o segredo do webhook. Recuse avisos com `t` de mais de 5 minutos.
+
+```javascript conferir-assinatura.js
+import crypto from "node:crypto";
+
+export function avisoValido(cabecalho, corpoCru, segredo) {
+  const partes = Object.fromEntries(cabecalho.split(",").map((p) => p.split("=")));
+  if (Math.abs(Date.now() / 1000 - Number(partes.t)) > 300) return false;
+  const esperado = crypto.createHmac("sha256", segredo).update(`${partes.t}.${corpoCru}`).digest("hex");
+  return partes.v1?.length === esperado.length && crypto.timingSafeEqual(Buffer.from(partes.v1), Buffer.from(esperado));
+}
+```
+
+## Limites
+
+- Só HTTPS.
+- 120 chamadas por minuto por chave. As respostas trazem `X-Limite-Por-Minuto` e `X-Restantes-No-Minuto`. Acima do limite, a resposta é `429` com `Retry-After` em segundos.
+- Até 500 registros por página e por lote.
+
+## Erros
+
+Todo erro volta no mesmo formato, com `campos` quando um campo não passou nas regras:
+
+```json
+{ "erro": { "tipo": "campo_invalido", "mensagem": "Preço promocional deve ser menor que o preço.", "campos": ["preco_promocional"] } }
+```
+
+| Status | `tipo` | O que fazer |
+| --- | --- | --- |
+| 401 | `nao_autorizado` | Chave ausente, inválida ou revogada. Confira o cabeçalho. |
+| 403 | `sem_escopo` | A chave não tem acesso a este recurso. Edite a chave no painel. |
+| 403 | `fora_do_plano` | A conta não está no plano Pro ou Scale. |
+| 404 | `nao_encontrado` | Nenhum registro com este código. |
+| 405 | `metodo_nao_permitido` | Este recurso não aceita a chamada. |
+| 409 | `conflito` | O dado já pertence a outro registro (SKU, CNPJ). |
+| 422 | `campo_invalido` | Corrija os campos listados em `campos`. |
+| 422 | `limite_do_plano` | O plano não comporta mais registros. |
+| 422 | `campo_do_erp` | O campo é controlado por outra integração de ERP ligada na conta. |
+| 429 | `limite_de_chamadas` | Espere os segundos de `Retry-After`. |
+| 500 | `erro_interno` | Tente de novo. Se continuar, fale com o suporte. |
