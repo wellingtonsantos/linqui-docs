@@ -1,0 +1,37 @@
+---
+title: "Limites de chamadas e erros da API do Linqui"
+sidebarTitle: "Limites e erros"
+description: "A API do Linqui aceita 120 chamadas por minuto por chave, só por HTTPS, e devolve todo erro no mesmo formato, com o tipo e os campos que falharam."
+keywords: ["erros", "limite", "429", "rate limit"]
+---
+
+A API do Linqui tem um limite de chamadas por chave e devolve todo erro no mesmo formato, para o ERP tratar sem ler a mensagem.
+
+## Limites
+
+- Só HTTPS.
+- 120 chamadas por minuto por chave. As respostas trazem `X-Limite-Por-Minuto` e `X-Restantes-No-Minuto`.
+- Acima do limite, a resposta é `429` com `Retry-After` em segundos.
+- Até 500 registros por página e por lote (produtos e pedidos: até 100 por página).
+
+## Formato do erro
+
+```json
+{ "erro": { "tipo": "campo_invalido", "mensagem": "Preço promocional deve ser menor que o preço.", "campos": ["preco_promocional"] } }
+```
+
+Decida pelo `tipo`. A `mensagem` é para pessoas e pode mudar.
+
+| Status | `tipo` | O que fazer |
+| --- | --- | --- |
+| 401 | `nao_autorizado` | Chave ausente, inválida ou revogada. Confira o cabeçalho. |
+| 403 | `sem_escopo` | A chave não tem acesso a este recurso. Edite a chave no painel. |
+| 403 | `fora_do_plano` | A conta não está no plano Pro ou Scale. |
+| 404 | `nao_encontrado` | Nenhum registro com este código. |
+| 405 | `metodo_nao_permitido` | Este recurso não aceita a chamada. |
+| 409 | `conflito` | O dado já pertence a outro registro (SKU, CNPJ). |
+| 422 | `campo_invalido` | Corrija os campos listados em `campos`. |
+| 422 | `limite_do_plano` | O plano não comporta mais registros. Representantes e vendedores ocupam vagas do plano do aplicativo. |
+| 422 | `campo_do_erp` | O campo é controlado por outra integração de ERP ligada na conta. |
+| 429 | `limite_de_chamadas` | Espere os segundos de `Retry-After`. |
+| 500 | `erro_interno` | Tente de novo. Se continuar, fale com o suporte. |

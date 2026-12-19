@@ -1,0 +1,41 @@
+---
+title: "Sincronize só o que mudou com alterados_desde"
+sidebarTitle: "Sincronizar"
+description: "Use alterados_desde e o cursor da API do Linqui para buscar só os registros criados ou alterados desde a última rodada, página por página."
+keywords: ["sincronização", "paginação", "cursor", "alterados_desde"]
+---
+
+Para manter o ERP em dia sem baixar tudo de novo, a API do Linqui devolve só o que foi criado ou alterado desde uma data, em páginas ligadas por cursor.
+
+<Steps>
+  <Step title="Peça o que mudou">
+    `GET /<recurso>?alterados_desde=<data>`, com a data em ISO 8601 (por exemplo `2026-12-19T08:00:00-03:00`).
+  </Step>
+  <Step title="Siga as páginas">
+    Enquanto `proximo_cursor` não vier `null`, chame de novo com `cursor=<proximo_cursor>`.
+  </Step>
+  <Step title="Guarde a data da rodada">
+    Guarde a hora em que a rodada começou e use como `alterados_desde` na próxima.
+  </Step>
+</Steps>
+
+```javascript sincronizar.js
+async function buscarAlterados(recurso, desde, chave) {
+  const itens = [];
+  let cursor = null;
+  do {
+    const url = new URL(`https://integracao.linqui.app/v1/${recurso}`);
+    url.searchParams.set("alterados_desde", desde);
+    if (cursor) url.searchParams.set("cursor", cursor);
+    const resposta = await fetch(url, { headers: { Authorization: `Bearer ${chave}` } });
+    const pagina = await resposta.json();
+    itens.push(...pagina.itens);
+    cursor = pagina.proximo_cursor;
+  } while (cursor);
+  return itens;
+}
+```
+
+## Tamanho da página
+
+`limite` vai de 1 a 500 (padrão 100). Produtos e pedidos vêm completos, com variações e itens, então a página deles vai até 100.

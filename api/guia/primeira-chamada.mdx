@@ -1,0 +1,65 @@
+---
+title: "Crie a chave e faça a primeira chamada à API"
+sidebarTitle: "Primeira chamada"
+description: "Crie a chave da API no painel do Linqui, escolha o acesso de cada recurso e faça a primeira chamada com o cabeçalho Authorization: Bearer."
+keywords: ["chave", "autenticação", "bearer", "escopo"]
+---
+
+A API do Linqui autentica cada chamada com uma chave da conta, criada no painel. Cada chave tem o próprio acesso por recurso, então dê a cada sistema só o que ele precisa.
+
+## Criar a chave
+
+<Steps>
+  <Step title="Abra a integração">
+    No painel, vá em **Integrações → API do Linqui** e clique em **Nova chave**.
+  </Step>
+  <Step title="Dê um nome e escolha o acesso">
+    Use um nome que diga de onde vêm as chamadas (por exemplo, "TOTVS Protheus"). Para cada recurso, escolha **Sem acesso**, **Ler** ou **Ler e gravar**.
+  </Step>
+  <Step title="Guarde a chave">
+    A chave aparece **uma vez só**. Copie e guarde no ERP: o Linqui não mostra de novo. Se perder, crie outra e revogue a antiga.
+  </Step>
+</Steps>
+
+Na mesma tela você edita o acesso de cada chave, revoga uma chave na hora e vê as últimas chamadas, com rota, resultado e tempo. O registro completo fica 90 dias.
+
+## Fazer a chamada
+
+Envie a chave em todas as chamadas no cabeçalho `Authorization`:
+
+<CodeGroup>
+
+```bash curl
+curl "https://integracao.linqui.app/v1/produtos?limite=10" \
+  -H "Authorization: Bearer lq_SUA_CHAVE"
+```
+
+```javascript Node.js
+const resposta = await fetch("https://integracao.linqui.app/v1/produtos?limite=10", {
+  headers: { Authorization: `Bearer ${process.env.LINQUI_CHAVE}` },
+});
+const { itens, proximo_cursor } = await resposta.json();
+```
+
+```python Python
+import os, requests
+
+resposta = requests.get(
+    "https://integracao.linqui.app/v1/produtos",
+    params={"limite": 10},
+    headers={"Authorization": f"Bearer {os.environ['LINQUI_CHAVE']}"},
+)
+dados = resposta.json()
+```
+
+</CodeGroup>
+
+A resposta traz a página em `itens` e o `proximo_cursor` para a página seguinte (`null` quando acabou).
+
+## Acesso da chave
+
+O acesso é por recurso, em dois níveis: `ler` e `gravar` (gravar inclui ler). Na chamada, ele aparece como escopo, por exemplo `produtos:ler` ou `pedidos:gravar`. Uma chamada fora do acesso da chave volta `403` com o tipo `sem_escopo`.
+
+<Warning>
+  Guarde a chave só no servidor do ERP. Nunca coloque a chave em página, aplicativo ou planilha compartilhada.
+</Warning>

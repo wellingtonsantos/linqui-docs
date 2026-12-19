@@ -1,0 +1,35 @@
+---
+title: "Grave até 500 registros por chamada com o lote"
+sidebarTitle: "Lote"
+description: "POST /<recurso>/lote grava até 500 registros da API do Linqui de uma vez; cada item é gravado ou recusado sozinho, com o resultado de cada um."
+keywords: ["lote", "em massa", "bulk", "importação"]
+---
+
+Para a carga inicial ou para atualizar muitos preços e estoques de uma vez, use `POST /<recurso>/lote`. Ele recebe até 500 registros, cada um com o seu `codigo`, e segue as mesmas regras do `PUT`.
+
+```bash
+curl -X POST "https://integracao.linqui.app/v1/produtos/lote" \
+  -H "Authorization: Bearer lq_SUA_CHAVE" \
+  -H "Content-Type: application/json" \
+  -d '{ "itens": [
+        { "codigo": "CAD-1020", "preco": "899.00", "estoque": 12 },
+        { "codigo": "CAD-1021", "nome": "Mesa Torvano 120", "preco": "1290.00" }
+      ] }'
+```
+
+Cada item é gravado ou recusado sozinho: um erro num item não desfaz os outros. A resposta diz o resultado de cada um, na mesma ordem do envio:
+
+```json
+{
+  "criados": 1,
+  "atualizados": 1,
+  "com_erro": 1,
+  "resultados": [
+    { "codigo": "CAD-1020", "resultado": "atualizado" },
+    { "codigo": "CAD-1021", "resultado": "criado" },
+    { "codigo": "CAD-1022", "resultado": "erro", "erro": { "tipo": "campo_invalido", "mensagem": "Preço promocional deve ser menor que o preço.", "campos": ["preco_promocional"] } }
+  ]
+}
+```
+
+Corrija só os itens com `"resultado": "erro"` e reenvie esses.
