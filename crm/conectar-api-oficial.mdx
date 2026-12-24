@@ -3,20 +3,13 @@ title: "Conectar o WhatsApp pela API oficial"
 description: "Passo a passo para ligar o número da sua empresa ao Linqui CRM pela API oficial da Meta, sem deixar de usar o app WhatsApp Business no celular."
 ---
 
-<Frame caption="O passo a passo completo, em 3 minutos.">
-  <video
-    controls
-    preload="metadata"
-    playsInline
-    className="w-full aspect-video rounded-xl"
-    poster="https://linqui.app/docs/videos/crm-api-oficial.jpg"
-    src="https://linqui.app/docs/videos/crm-api-oficial.mp4"
-  ></video>
-</Frame>
+O Linqui CRM recebe e envia as mensagens do WhatsApp da sua empresa pela **API oficial da Meta**, a dona do WhatsApp. A conexão é direta com a Meta. Se você usa o app **WhatsApp Business**, ele continua funcionando no celular ao mesmo tempo que no CRM.
 
-O Linqui CRM recebe e envia as mensagens do WhatsApp da sua empresa. A forma recomendada de conectar o número é a **API oficial da Meta**: o número não corre risco de bloqueio e, se você usa o app **WhatsApp Business**, ele continua funcionando no celular ao mesmo tempo que no CRM.
+Esta página mostra a conexão do começo ao fim, com as telas do Linqui, da Meta e do celular.
 
-Esta página mostra a conexão do começo ao fim, com as telas do Linqui, da Meta e do celular. O mesmo vídeo abre no botão **Ver vídeo** da tela de conexão do CRM.
+<Note>
+  O CRM avisou que é preciso conectar o seu número de novo? Comece por [soltar o número no celular](#o-app-diz-que-a-conta-ja-esta-conectada-a-outra-plataforma) e depois volte ao passo a passo.
+</Note>
 
 <Info>
   Só o **dono** ou um **administrador** da conta no Linqui conecta o número. Quem atende vê o aviso **O WhatsApp ainda não foi conectado** e o botão **Avisar quem administra**, que manda uma notificação para os administradores.
@@ -29,7 +22,7 @@ Tenha em mãos:
 - **O Linqui CRM ativo** na sua conta, na assinatura ou no teste grátis.
 - **O login do Facebook** de quem administra a empresa na Meta (o portfólio empresarial do Meta Business Suite). Se a empresa ainda não tem portfólio, o próprio passo a passo cria um.
 - **O celular com o app WhatsApp Business** do número, na versão 2.24.17 ou mais nova, para ler um QR Code.
-- **Um computador**, com o navegador liberando janelas pop-up: o login da Meta abre numa janela à parte.
+- **Um computador**, com o navegador liberando janelas pop-up: o login da Meta abre numa janela à parte. Ela não abre dentro do aplicativo do Linqui.
 
 <Tip>
   O número está no WhatsApp comum, e não no WhatsApp Business? Instale o app **WhatsApp Business** no celular e entre com o mesmo número: o app traz as conversas do WhatsApp comum. Depois, siga esta página.
@@ -37,14 +30,30 @@ Tenha em mãos:
 
 ## Qual opção escolher
 
-Na tela de conexão, o cartão **API oficial da Meta** tem dois botões. Use esta tabela para escolher:
+São duas formas de conectar, e as duas usam a API oficial da Meta. O que muda é o WhatsApp do celular:
 
 | Sua situação | O que fazer |
 | --- | --- |
-| Você atende pelo app **WhatsApp Business** e quer continuar usando o app no celular | Clique em **WhatsApp Business** e escolha o seu número na lista |
-| Você quer usar um número que não está em nenhum app WhatsApp | Clique em **WhatsApp Business** e escolha **Insira um novo número de telefone**. Esse número fica só na API: ele não funciona num app WhatsApp no celular |
-| A empresa já tem uma conta na API oficial (WABA), feita com outro sistema | Clique em **Conectar WABA existente** |
-| Você só quer testar o CRM por alguns dias | Use o cartão **Não oficial (QR Code)**, sabendo do risco de bloqueio do número |
+| Você atende pelo app **WhatsApp Business** e quer continuar usando o app no celular | Em **Celular e CRM**, clique em **Conectar com o celular** |
+| Você quer um número novo, só para a equipe atender no CRM | Em **Só no CRM**, clique em **Conectar só no CRM** |
+| A empresa já tem uma conta na API oficial (WABA), feita com outro sistema | Em **Só no CRM**, clique em **Conectar só no CRM** |
+
+Veja o que cada forma permite:
+
+| Recurso | Celular e CRM | Só no CRM |
+| --- | --- | --- |
+| WhatsApp no celular | Continua, com o WhatsApp Business | Não funciona mais nesse número |
+| Número que já tem WhatsApp | Fica como está | Apague antes a conta do WhatsApp dele |
+| Conversas antigas do celular | Até 6 meses, se você compartilhar | Não vêm |
+| Mensagem escrita no celular aparece no CRM | ✓ | — |
+| Texto, fotos, vídeos, áudios e documentos | ✓ | ✓ |
+| Pedidos, catálogos e mensagens rápidas | ✓ | ✓ |
+| Reações e respostas a mensagens | ✓ | ✓ |
+| Modelos aprovados, para falar depois das 24 horas | ✓ | ✓ |
+
+<Warning>
+  Na dúvida, escolha **Celular e CRM**. Em **Só no CRM**, o WhatsApp do celular deixa de funcionar nesse número.
+</Warning>
 
 ## Passo a passo
 
@@ -56,30 +65,30 @@ Na tela de conexão, o cartão **API oficial da Meta** tem dois botões. Use est
       <img src="https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-00-menu.png" alt="Menu do painel do Linqui com o item CRM" width="320" />
     </Frame>
   </Step>
-  <Step title="Escolha a API oficial">
-    Na tela **Como você quer conectar o WhatsApp?**, no cartão **API oficial da Meta**, clique em **WhatsApp Business**.
+  <Step title="Escolha a forma de conectar">
+    Na tela **Conecte o seu WhatsApp**, clique em **Conectar com o celular**. Se o número vai ficar só no CRM, clique em **Conectar só no CRM**.
 
-    ![Tela do Linqui CRM com a escolha entre a API oficial da Meta, com os botões WhatsApp Business e Conectar WABA existente, e a conexão não oficial por QR Code](https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-01-escolha.png)
+    ![Tela Conecte o seu WhatsApp do Linqui CRM, com as opções Celular e CRM, recomendada, e Só no CRM](/images/crm-whatsapp-meta/escolha.png)
   </Step>
   <Step title="Entre com o Facebook">
-    Abre uma janela da Meta. Entre com o Facebook de quem administra a empresa e clique em **Continuar**.
+    Abre uma janela da própria Meta, com o logo do Linqui ao lado do dela. Entre com o Facebook de quem administra a empresa, leia os termos e clique em **Continuar**.
 
-    A janela fala em **Cache sistemas** e **Wame API**. É o parceiro oficial da Meta que o Linqui usa para o WhatsApp, e o nome aparece em algumas telas da Meta e do app.
-
-    <Frame>
-      <img src="https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-02-meta-inicio.png" alt="Janela da Meta: Conecte sua conta facilmente a Cache sistemas, com os botões Cancelar e Continuar" width="460" />
-    </Frame>
+    Não feche a tela do Linqui: ela termina a conexão quando você concluir na Meta.
   </Step>
   <Step title="Escolha o número">
     Em **Telefone**, abra a lista e escolha:
 
-    - **O número do app WhatsApp Business**: ele aparece na lista com o nome da empresa. Escolha esse para continuar usando o app no celular.
-    - **Insira um novo número de telefone**: para um número que não está em nenhum app WhatsApp. A Meta envia um código por SMS ou ligação para confirmar.
+    - **O número do app WhatsApp Business**, se ele aparecer na lista com o nome da empresa.
+    - **Insira um novo número de telefone**, se ele não aparecer, e digite o número. Quem escolheu **Conectar com o celular** digita o mesmo número do app. Quem escolheu **Conectar só no CRM** confirma o número com um código que a Meta envia por SMS ou ligação.
 
     Clique em **Avançar**.
 
     <Frame>
-      <img src="https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-04-meta-escolha-numero.png" alt="Lista de números da Meta com as opções Insira um novo número de telefone, Usar um nome de exibição com um número virtual e os números já registrados" width="460" />
+      <img
+        src="/images/crm-whatsapp-meta/numero-na-meta.png"
+        alt="Lista de números da Meta com as opções Insira um novo número de telefone, Usar um nome de exibição com um número virtual e os números já registrados"
+        width="460"
+      />
     </Frame>
 
     <Warning>
@@ -90,24 +99,32 @@ Na tela de conexão, o cartão **API oficial da Meta** tem dois botões. Use est
     A Meta mostra o nome, o número, a categoria e o site do perfil do WhatsApp. Se algo estiver errado, clique em **Voltar** e escolha outro número. Para seguir, clique em **Avançar**.
 
     <Frame>
-      <img src="https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-05-meta-detalhes.png" alt="Tela Verifique os detalhes da sua conta, com o perfil do WhatsApp da empresa" width="460" />
+      <img
+        src="/images/crm-whatsapp-meta/dados-na-meta.png"
+        alt="Tela Verifique os detalhes da sua conta, com o perfil do WhatsApp da empresa"
+        width="460"
+      />
     </Frame>
   </Step>
   <Step title="Escolha o portfólio empresarial">
-    Escolha o portfólio empresarial da sua empresa na Meta, ou crie um, e clique em **Avançar**.
+    Na tela **Selecione os ativos de negócios para compartilhar com o Linqui**, escolha o portfólio da sua empresa e clique em **Avançar**.
 
-    <Frame>
-      <img src="https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-06-meta-portfolio.png" alt="Tela Selecione os ativos de negócios para compartilhar com o Wame API, com o portfólio empresarial escolhido" width="460" />
-    </Frame>
+    Não tem portfólio, ou o seu aparece apagado? Deixe em **Criar um portfólio empresarial**, clique em **Avançar** e preencha com os dados da empresa. O portfólio escolhido passa a ser o dono da conta do WhatsApp na Meta, então use um que seja seu.
   </Step>
   <Step title="Leia o QR Code com o app WhatsApp Business">
+    Este passo e o próximo são só para quem escolheu **Conectar com o celular**.
+
     A Meta mostra um QR Code. Deixe essa janela aberta e pegue o celular. No app **WhatsApp Business**:
 
     1. Abra a conversa **Facebook Business** e toque em **Connect** (Conectar). Não recebeu essa mensagem? Toque em **Configurações** → **Conta** → **Plataforma comercial**.
     2. Toque em **Conectar à Plataforma comercial** e leia o QR Code da tela do computador.
 
     <Frame>
-      <img src="https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-08-meta-qr-instrucoes.png" alt="Janela da Meta com o QR Code para ler pelo app WhatsApp Business e as instruções" width="460" />
+      <img
+        src="/images/crm-whatsapp-meta/qr-code-na-meta.png"
+        alt="Janela da Meta com o QR Code para ler pelo app WhatsApp Business e as instruções"
+        width="460"
+      />
     </Frame>
 
     ![No celular: a mensagem Connect to the Business Platform na conversa Facebook Business e a tela Conectar à Plataforma comercial do app WhatsApp Business](https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-celular-01-conectar.png)
@@ -122,23 +139,27 @@ Na tela de conexão, o cartão **API oficial da Meta** tem dois botões. Use est
 
     Toque em **Confirmar** e espere até 45 segundos, até aparecer **Sua conta está conectada**. Toque em **OK**.
 
-    ![No celular: a pergunta Deseja compartilhar o histórico de conversas, a confirmação Sua conta está conectada e a tela Plataforma comercial com o lembrete de abrir o app a cada 14 dias](https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-celular-02-historico-e-conexao.png)
-  </Step>
-  <Step title="Conclua no computador">
-    Na janela da Meta, aparece **Sua conta está conectada a Cache sistemas**. Clique em **Concluir**.
+    A Meta só pede o histórico na hora da conexão. Se quiser as conversas antigas no CRM, compartilhe agora.
 
     <Frame>
-      <img src="https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-09-meta-concluido.png" alt="Janela da Meta: Sua conta está conectada a Cache sistemas, com os botões Adicionar forma de pagamento e Concluir" width="460" />
+      <img
+        src="/images/crm-whatsapp-meta/historico-no-celular.png"
+        alt="No celular: a pergunta Deseja compartilhar o histórico de conversas, com o aviso de que a conexão pode levar até 45 segundos"
+        width="300"
+      />
     </Frame>
+  </Step>
+  <Step title="Conclua no computador">
+    Siga na janela da Meta até ela confirmar que a conta está conectada e conclua.
 
-    O botão **Adicionar forma de pagamento** cadastra um cartão na Meta, que cobra direto de você as mensagens pela API oficial. Dá para fazer agora ou depois, no Meta Business Suite. Veja [Custos da Meta](#custos-da-meta).
+    A Meta cobra as mensagens direto de você. Se ela oferecer **Adicionar forma de pagamento**, dá para cadastrar o cartão agora. Se preferir depois, use **Cadastrar o cartão na Meta**, na tela de conexão do Linqui. Veja [Custos da Meta](#custos-da-meta).
   </Step>
   <Step title="Pronto: o CRM abre sozinho">
     A tela do Linqui percebe a conexão e abre o CRM em **Conversas**.
 
     ![Linqui CRM aberto na aba Conversas logo depois da conexão](https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-10-crm-aberto.png)
 
-    Se você compartilhou o histórico, as conversas aparecem em cerca de 1 minuto, com as mensagens que você já tinha trocado com cada cliente.
+    Se você compartilhou o histórico, as conversas antigas chegam aos poucos, em alguns minutos. Deixe o **WhatsApp Business** aberto no celular enquanto isso. O andamento aparece no card do número, em **Números de WhatsApp**.
 
     ![Linqui CRM com as conversas do WhatsApp sincronizadas depois da conexão](https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-11-conversas-sincronizadas.png)
   </Step>
@@ -146,19 +167,25 @@ Na tela de conexão, o cartão **API oficial da Meta** tem dois botões. Use est
 
 ## Conferir a conexão
 
-Em **Configurações** → **CRM** → **Números de WhatsApp**, o número aparece como **Conectado**, com o selo **API oficial**. Em **Gerenciar**, você atualiza o estado da conexão (**Atualizar estado**) e renomeia o número (**Renomear**).
+Em **Configurações** → **CRM** → **Números de WhatsApp**, o número aparece como **Conectado**, com o selo **API oficial**. Em **Gerenciar**, você atualiza o estado da conexão (**Atualizar estado**), renomeia o número (**Renomear**) ou o tira do CRM (**Desconectar**).
 
-![Tela Números de WhatsApp com o número conectado pela API oficial](https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-12-numeros.png)
+<Frame>
+  <img
+    src="/images/crm-whatsapp-meta/numero-conectado.png"
+    alt="Card de um número conectado pela API oficial, na tela Números de WhatsApp"
+    width="420"
+  />
+</Frame>
 
 ## Conectar outro número
 
-Em **Configurações** → **CRM** → **Números de WhatsApp**, clique em **Adicionar número**. Abre a janela **Como conectar?**: escolha **API oficial da Meta** e siga o passo a passo desta página a partir de **Entre com o Facebook**.
+Em **Configurações** → **CRM** → **Números de WhatsApp**, clique em **Adicionar número**. Abre a janela **Conectar WhatsApp**: escolha a forma e siga o passo a passo desta página a partir de **Entre com o Facebook**.
 
-Um número oficial que desconectou volta pelo botão **Conectar** do próprio card, também pela API oficial.
+Um número que desconectou volta pelo botão **Conectar** do próprio card. Use o mesmo número, para as conversas continuarem no lugar.
 
 ## O app WhatsApp Business continua funcionando
 
-Com a API oficial e o app ligados ao mesmo número, a Meta chama a conexão de **coexistência**. Na prática:
+Em **Celular e CRM**, a API oficial e o app ficam ligados ao mesmo número. A Meta chama essa conexão de **coexistência**. Na prática:
 
 - **Você continua atendendo pelo celular.** As conversas individuais aparecem no app e no CRM, e as mensagens que você manda por um aparecem no outro.
 - **Abra o app pelo menos uma vez a cada 14 dias.** Sem isso, a Meta desliga o celular da conexão.
@@ -178,7 +205,7 @@ Na API oficial, a Meta cobra as mensagens direto da sua empresa, na forma de pag
 - **O que o cliente manda para você** não é cobrado.
 
 <Warning>
-  Sem uma forma de pagamento cadastrada na Meta, as respostas de atendimento param de sair depois das 1.000 grátis do mês. Cadastre um cartão no **Meta Business Suite**, nas configurações de pagamento da sua conta do WhatsApp.
+  Sem uma forma de pagamento cadastrada na Meta, as respostas de atendimento param de sair depois das 1.000 grátis do mês. Cadastre um cartão no [Gerenciador do WhatsApp](https://business.facebook.com/wa/manage/home/), nas configurações de pagamento da sua conta.
 </Warning>
 
 Os preços por país e as regras completas estão na [página de preços da Meta](https://developers.facebook.com/docs/whatsapp/pricing/).
@@ -189,28 +216,21 @@ Na API oficial, você responde livremente até **24 horas** depois da última me
 
 Os modelos são criados e aprovados no **Gerenciador do WhatsApp**, no Meta Business Suite. Os aprovados aparecem no CRM em **Enviar modelo** e no item **Modelos** do botão de anexos.
 
-## O que muda em relação ao QR Code
-
-| Recurso | API oficial | Não oficial (QR Code) |
-| --- | --- | --- |
-| Texto, fotos, vídeos, áudios e documentos | ✓ | ✓ |
-| Localização e contato | ✓ | ✓ |
-| Pedidos, catálogos e mensagens rápidas | ✓ | ✓ |
-| Responder a qualquer momento | Até 24 h depois da última mensagem do cliente; depois, só modelo | ✓ |
-| Modelos aprovados pela Meta | ✓ | — |
-| Enquetes e eventos | — | ✓ |
-| Grupos do WhatsApp | — | ✓ |
-| Foto de perfil dos contatos | — | ✓ |
-| Sem risco de bloqueio do número | ✓ | — |
-
 ## Problemas comuns
 
 <AccordionGroup>
   <Accordion title="A janela da Meta não abre">
-    O navegador bloqueou a janela pop-up. Libere os pop-ups do site **linqui.app** (no Chrome, clique no ícone de bloqueio na barra de endereço) e clique em **WhatsApp Business** de novo. Faça a conexão num computador: no celular, os navegadores costumam bloquear essa janela.
+    O navegador bloqueou a janela pop-up. Libere os pop-ups do site **linqui.app** (no Chrome, clique no ícone de bloqueio na barra de endereço) e clique em **Conectar com o celular** ou **Conectar só no CRM** de novo. Faça a conexão num computador: no celular, os navegadores costumam bloquear essa janela, e ela não abre dentro do aplicativo do Linqui.
   </Accordion>
   <Accordion title="O app diz que a conta já está conectada a outra plataforma">
-    O WhatsApp Business se conecta a uma plataforma por vez. Se o número já estava ligado a outro sistema, desconecte antes: no app, toque em **Configurações** → **Conta** → **Plataforma comercial**, escolha a plataforma antiga, toque em **Desconectar** e confirme. As conversas continuam no app. Depois, leia o QR Code de novo.
+    O WhatsApp Business se conecta a uma plataforma por vez. Se o número já estava ligado a outra, solte antes de conectar:
+
+    1. No app **WhatsApp Business**, toque em **Configurações** → **Conta** → **Plataforma comercial**.
+    2. Toque na plataforma que aparece ali. Se o número já estava no Linqui pela conexão antiga, o nome é **Cache sistemas**.
+    3. Toque em **Desconectar**, em **Avançar** e em **Desconectar** de novo.
+    4. Espere 15 minutos e conecte no Linqui com o mesmo número, em **Conectar com o celular**.
+
+    As conversas continuam no app, e as que já estavam no Linqui CRM também ficam no lugar. Se a Meta disser que o número ainda está em uso, tente mais tarde: ela pode levar até um dia para soltar.
 
     ![No celular: a tela Plataforma comercial com a opção Desconectar e as duas confirmações da desconexão](https://raw.githubusercontent.com/wellingtonsantos/linqui-docs-media/main/crm-api-oficial-celular-03-desconectar-outra.png)
 
@@ -221,23 +241,34 @@ Os modelos são criados e aprovados no **Gerenciador do WhatsApp**, no Meta Busi
   <Accordion title="Não chegou a mensagem do Facebook Business no app">
     No app WhatsApp Business, toque em **Configurações** → **Conta** → **Plataforma comercial** → **Conectar à Plataforma comercial** e leia o QR Code. Confira também se o app está na versão 2.24.17 ou mais nova.
   </Accordion>
-  <Accordion title="Aparece “Não deu para abrir a conexão oficial agora”">
-    Clique em **Tentar de novo**, no próprio cartão. Se continuar, use **Precisa de ajuda? Fale com o time do Linqui**, logo abaixo.
+  <Accordion title="Aparece “Não deu para carregar a janela da Meta”">
+    Algum bloqueador de anúncios ou de rastreadores do navegador impediu a janela. Libere o Facebook nessa página e recarregue. Se continuar, use **Precisa de ajuda? Fale com o time do Linqui**, na própria tela.
+  </Accordion>
+  <Accordion title="O meu portfólio aparece apagado na janela da Meta">
+    A Meta não deixa usar um portfólio que tem alguma restrição, e mostra o motivo embaixo do nome dele. Escolha outro que seja seu ou deixe em **Criar um portfólio empresarial**. O portfólio novo começa sem o selo de verificado: dá para receber e responder normalmente, mas a Meta limita quantas pessoas você pode chamar primeiro por dia.
+  </Accordion>
+  <Accordion title="O Linqui pede um PIN de 6 números">
+    Acontece em **Conectar só no CRM**, quando o número já tem a verificação em duas etapas do WhatsApp. Digite o PIN desse número no campo que aparece e conecte de novo.
+  </Accordion>
+  <Accordion title="Aparece “Você escolheu outro telefone”">
+    Acontece com um número que já estava no Linqui pela conexão antiga: o card só aceita o mesmo telefone, para não misturar conversas. Conecte de novo com o número do card. Para ligar um telefone diferente, use **Adicionar número**.
   </Accordion>
   <Accordion title="Concluí na Meta, mas o CRM não abriu">
-    Recarregue a página do CRM. Depois, confira o número em **Configurações** → **CRM** → **Números de WhatsApp** e clique em **Gerenciar** → **Atualizar estado**. Se ele continuar **Desconectado**, faça o passo a passo de novo ou fale com o suporte.
+    Recarregue a página do CRM. Depois, confira o número em **Configurações** → **CRM** → **Números de WhatsApp** e clique em **Gerenciar** → **Atualizar estado**. Se ele continuar desconectado, faça o passo a passo de novo ou fale com o suporte.
   </Accordion>
   <Accordion title="O CRM mostra “Falta ativar o seu número”">
     A sua conta ainda não tem um número liberado. Clique em **Ativar com o suporte** e o time do Linqui libera para você. A tela pega o número sozinha assim que ele é liberado.
   </Accordion>
   <Accordion title="O número desconectou do celular depois de alguns dias">
-    A Meta desliga o celular quando o app WhatsApp Business fica 14 dias sem ser aberto. Abra o app e, se precisar, conecte de novo em **Configurações** → **Conta** → **Plataforma comercial**.
+    A Meta desliga o celular quando o app WhatsApp Business fica 14 dias sem ser aberto. Abra o app. Se o card do número pedir, clique em **Conectar** e faça a conexão de novo.
   </Accordion>
   <Accordion title="Sou atendente e não vejo a tela de conexão">
     Só o dono ou um administrador da conta no Linqui conecta o número. Clique em **Avisar quem administra**: eles recebem uma notificação no painel e no celular.
   </Accordion>
   <Accordion title="Quero desconectar o número do Linqui">
-    No app WhatsApp Business, toque em **Configurações** → **Conta** → **Plataforma comercial**, toque em **Cache sistemas** e em **Desconectar**. O app continua funcionando normalmente. Para tirar o número do Linqui CRM também, fale com o suporte.
+    Em **Configurações** → **CRM** → **Números de WhatsApp**, clique em **Gerenciar** → **Desconectar**. As mensagens param de chegar no CRM, e as conversas ficam guardadas.
+
+    Se o número também está no celular, solte por lá: no app WhatsApp Business, toque em **Configurações** → **Conta** → **Plataforma comercial**, na plataforma conectada e em **Desconectar**. O app continua funcionando normalmente.
   </Accordion>
 </AccordionGroup>
 
